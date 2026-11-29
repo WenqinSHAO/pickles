@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Capture with Pickles</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body class="popup">
+    <header><h1>Pickles</h1><button id="settings" class="quiet" type="button">Settings</button></header>
+    <p class="intro">Keep the content and why it matters.</p>
+    <form id="capture-form">
+      <p id="page-title" class="page-title"></p>
+      <p id="page-url" class="page-url"></p>
+      <div id="content-options">
+        <label class="check"><input id="include-content" type="checkbox" checked> <span id="content-label">Extract main content</span></label>
+      </div>
+      <p id="format-note" class="muted"></p>
+      <label for="annotation">Your annotation <span class="muted">(optional)</span></label>
+      <textarea id="annotation" rows="5" maxlength="20000" placeholder="What caught your attention? What would you like to return to?"></textarea>
+      <p id="destination" class="muted"></p>
+      <p class="notice">Captured content and annotations are not encrypted.</p>
+      <div class="actions">
+        <button id="save" type="submit" disabled>Send to GitHub</button>
+        <button id="copy" type="button" class="quiet" disabled>Copy to clipboard</button>
+      </div>
+      <button id="discard" type="button" class="quiet" hidden>Discard pending capture</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <a id="repository" target="_blank" rel="noopener noreferrer" hidden>Open repository</a>
+  </body>
+</html>

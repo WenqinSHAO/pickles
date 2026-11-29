@@ -1,6 +1,12 @@
 # Pickles: Product and Design Brief
 
-This is the current design brief for Pickles, an exploratory personal reading and thinking companion. It replaces the initial ideation brief in this file and consolidates the subsequent discussion. No application has been implemented. The product direction below guides investigation; the architecture is a working proposal, and unresolved choices are identified explicitly.
+This is the current design brief for Pickles, an exploratory personal reading and thinking companion. It replaces the initial ideation brief in this file and consolidates the subsequent discussion. The product direction below guides investigation; the architecture is a working proposal, and unresolved choices are identified explicitly. The [architecture and security design review](DESIGN_REVIEW.md) develops the trust boundaries, storage alternatives, failure cases, and proposed validation sequence. Its recommendations remain proposals.
+
+## Current Implementation Milestone
+
+The user chose a smaller first increment: a Chrome extension that saves the current URL, page title, and optional user annotation to a configured GitHub repository using a personal access token. That URL capture path has been tested successfully by the user. Version 0.2 adds full current-branch ChatGPT text extraction, informed by existing open-source exporters; signed-in live compatibility still needs validation. Version 0.3 adds main-content Markdown extraction using the locally bundled Defuddle parser, plus clipboard output without GitHub setup. Articles are sent as Markdown files; ChatGPT and URL-only captures remain JSON. Captures are plaintext; encryption is explicitly deferred. There is no agent integration or suggestion engine yet. See the [README](README.md) for installation, limitations, and validation commands.
+
+The next intended increment after validating whole-chat extraction is selective message export. The broader design below is a direction for later work, not a prerequisite for capture experiments. GitHub is the chosen first transport, not a permanent storage commitment.
 
 ## Purpose
 
@@ -82,43 +88,43 @@ An opened suggestion is not necessarily useful. A dismissal is not necessarily d
 
 ## Working Architecture
 
-The proposed arrangement has no dedicated Pickles server. GitHub supplies remote storage and transport; capture and processing run on user devices or in an authorized agent environment.
+The proposed arrangement has no dedicated Pickles server. An existing storage service supplies encrypted record storage and transport; capture and processing run on user devices or in an authorized agent environment. GitHub was the first candidate, but is not a requirement. Object storage and file services are alternatives; provider choice follows validation of access, authentication, synchronization, portability, and deletion behavior.
 
 ### Capture Client
 
-A Chrome extension is the proposed initial client for selected ChatGPT content, URLs, and free text. It offers intention annotations, encrypts captures, and writes them to a configured GitHub repository over HTTPS.
+A Chrome extension is the proposed initial browser client for selected ChatGPT content, URLs, and free text. It offers intention annotations, encrypts captures, and writes them to configured remote storage over HTTPS. A smaller capture interface can first validate the mechanism before site-specific extraction is built.
 
 This does not yet solve mobile or WeChat in-app capture. Those entry points need investigation. HTTPS is a transport preference, not a guarantee against network blocking.
 
 ### Shared Encrypted Records
 
-Distinguish the archive of raw captures from the small amount of shared state needed for continuity. Avoid using GitHub as a continuously updated database for every intermediate computation.
+Distinguish the archive of raw captures from the small amount of shared state needed for continuity. Avoid using the remote store as a continuously updated database for every intermediate computation. The record model should remain portable across providers.
 
 The working principle is: **synchronize what another device needs to respect the user's choices and explain a suggestion; rebuild disposable computation locally.**
 
 Likely shared information includes captures, explicit annotations and corrections, important question or decision status, and meaningful interaction outcomes. Only selected agent interpretations may need sharing. Exact retention and synchronization policies remain undecided.
 
-If all raw captures reside in GitHub, it still serves as the archive. Source volume and attachment policy must therefore remain part of the storage discussion.
+If all raw captures reside in remote storage, it still serves as the archive. Source volume and attachment policy must therefore remain part of the storage discussion.
 
 ### Agent Runtime
 
-A local or cloud runtime loads Pickles capabilities, receives read access and decryption capability, and maintains its own retrieval indexes and useful representations. These may include digests, embeddings, and relationships, but no database or representation is prescribed.
+An authorized Pickles runtime receives scoped read and decryption capability and maintains its own retrieval indexes and useful representations. These may include digests, embeddings, and relationships, but no database or representation is prescribed. The design review recommends preparing bounded context on a trusted local device for hosted agents by default; granting archive decryption to a cloud runtime remains a separate explicit choice.
 
 Local indexes should be rebuildable. User corrections and accepted developments cannot depend solely on disposable local state if they must survive across devices.
 
-The initial proposal gives agents read-only repository access. This leaves an unresolved writeback path for feedback and new session material: a capture client or another explicitly authorized writer must persist essential developments. No writeback design has been chosen.
+The initial proposal gives agents read-only archive access. A capture client or another explicitly authorized writer must persist essential feedback and new session material. The design review proposes routing agent developments through a trusted user review/capture interface. This resolves the flow conceptually but still needs a concrete specification and test; agents must not establish user endorsements themselves.
 
 The location of the suggestion surface, how suggestions reach it, and how a chosen session opens in the appropriate harness or project also remain open.
 
 ## Privacy and Trust
 
-Encryption primarily protects content against GitHub repository exposure. Authorized environments that decrypt material are trusted with plaintext; confidential computation is outside the current proposal.
+Encryption primarily protects content against exposure of remote storage, including a GitHub repository. Authorized environments that decrypt material are trusted with plaintext; confidential computation is outside the current proposal.
 
-Repository credentials and decryption capability have different roles. Public-key capture, where a capture device can encrypt without reading the archive, is a candidate approach rather than a finalized cryptographic design.
+Storage credentials and decryption capability have different roles. Public-key capture, where a capture device can encrypt without reading the archive, is a candidate approach rather than a finalized cryptographic design.
 
-Decide separately which material a runtime may decrypt and which material a session may pass to a hosted model. Read-only repository access does not limit plaintext disclosure. Filenames and repository activity can expose metadata even when payloads are encrypted.
+Decide separately which material a runtime may decrypt and which material a session may pass to a hosted model. Read-only archive access does not limit plaintext disclosure. Filenames and storage activity can expose metadata even when payloads are encrypted. Encryption alone does not authenticate the producer or establish whether an interpretation came from the user; record authority needs separate verification.
 
-Key recovery, device enrollment, revocation, deletion, and the persistence of older records in Git history require explicit policies before relying on this archive for personal information. Raw personal material belongs in the configured data repository, not this source repository.
+Key recovery, device enrollment, revocation, deletion, and provider retention of older records require explicit policies before relying on this archive for personal information. Git history is one example of such retention. Raw personal material belongs in the configured private archive, not this source repository.
 
 ## Representation Principles
 
@@ -128,7 +134,7 @@ Pickles should allocate attention selectively, use structure for specific demons
 
 ## Validation and Priorities
 
-The next step is a product investigation, not broad implementation:
+The next step combines a bounded architecture validation with product investigation, not broad implementation. Follow the design review’s proposed sequence: synthetic local mechanism, one remote adapter, minimal capture and one harness, then a private pilot after the applicable security and recovery checks. Product investigation should:
 
 1. Reconstruct one real reading-and-conversation episode, including intentions, prior work, and later developments.
 2. Examine previously rejected suggestions to distinguish failures of intention, continuity, delta, or proposed outcome.
@@ -143,7 +149,8 @@ Acceptance rate is one signal. Also assess usefulness after acceptance, fidelity
 - What is the smallest useful unit of intention: an annotation, an active question, or a developing line of thought?
 - Which agent interpretations should persist across devices, and when do they need user confirmation?
 - What records prevent repeated or stale suggestions without accumulating every intermediate event?
-- How should feedback and session developments reach shared storage under read-only agent access?
+- How should the proposed trusted review/writeback path work in the first harness and capture interface?
+- Which storage provider satisfies the actual device, network, credential, and deletion requirements?
 - Where should suggestions appear, and how should context transfer into a selected harness and project?
 - What mobile capture path is practical, especially for WeChat articles?
 - What source volume, attachment policy, and privacy boundaries are acceptable?

@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Pickles — save a thought",
+  "version": "0.3.0",
+  "description": "Extract pages as Markdown or ChatGPT conversations as JSON, then copy or save to GitHub.",
+  "minimum_chrome_version": "114",
+  "permissions": ["activeTab", "storage", "scripting", "clipboardWrite"],
+  "host_permissions": ["https://api.github.com/*"],
+  "action": {
+    "default_title": "Save to Pickles",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "options_page": "options.html"
+}

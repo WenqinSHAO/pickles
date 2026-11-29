@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pickles settings</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="options.js"></script>
+  </head>
+  <body class="options">
+    <h1>Connect Pickles to GitHub</h1>
+    <p>Use a dedicated private repository for your captures. Initialize it with a README first.</p>
+    <p>Create a fine-grained personal access token for that repository with <strong>Contents: Read and write</strong>. A classic token with <code>repo</code> scope also works, but grants broader access.</p>
+    <form id="settings-form">
+      <label for="owner">Repository owner</label>
+      <input id="owner" autocomplete="off" placeholder="your-username" required>
+      <label for="repo">Repository name</label>
+      <input id="repo" autocomplete="off" placeholder="pickles-inbox" required>
+      <label for="branch">Branch <span class="muted">(optional)</span></label>
+      <input id="branch" autocomplete="off" placeholder="Leave blank for the default branch">
+      <label for="token">GitHub token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your personal access token">
+      <p id="token-status" class="muted"></p>
+      <p class="notice">The token is stored in this browser profile, without encryption, and is not synced through Chrome. Captures are also unencrypted. Full URLs, including query parameters, are saved.</p>
+      <button type="submit">Save settings</button>
+      <button id="forget" type="button" class="quiet">Forget token</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+  </body>
+</html>
