@@ -4,6 +4,6 @@
 
 This full bundle includes Markdown conversion and math helpers. `LICENSES.txt` retains Defuddle's MIT license and dependency license notices. The dependency versions in those notice headings identify the locally installed packages used to obtain the notices; the published bundle is prebuilt upstream.
 
-Regenerate from the repository root with `npm ci --ignore-scripts` followed by `npm run vendor`. The exact npm dependency tree and package integrity hashes are recorded in `package-lock.json`. The bundle is shipped locally; no CDN or hosted extraction endpoint is used.
+Regenerate from the `extension/` module directory with `npm ci --ignore-scripts` followed by `npm run vendor`. The exact npm dependency tree and package integrity hashes are recorded in `package-lock.json`. The bundle is shipped locally; no CDN or hosted extraction endpoint is used.
 
-Do not edit the minified bundle. Change the adapter in `extension/page.js`, or deliberately update the pinned package and regeneration script after reviewing compatibility.
+Do not edit the minified bundle. Change the adapter in `page.js`, or deliberately update the pinned package and regeneration script after reviewing compatibility.

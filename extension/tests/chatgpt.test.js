@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { chatGPTConversationId, fetchChatGPTConversation, normalizeChatGPTConversation, extractChatGPTConversation } from "../extension/chatgpt.js";
+import { chatGPTConversationId, fetchChatGPTConversation, normalizeChatGPTConversation, extractChatGPTConversation } from "../chatgpt.js";
 
 const id = "synthetic-chat-id";
 const message = (id, role, text, extra = {}) => ({

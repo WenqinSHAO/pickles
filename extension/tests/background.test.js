@@ -28,7 +28,7 @@ test("worker preserves a pending capture across restart and retries against its 
       remoteContent = JSON.parse(options.body).content;
       throw new Error("Connection lost after the server committed the capture");
     };
-    await import(`../extension/background.js?first=${crypto.randomUUID()}`);
+    await import(`../background.js?first=${crypto.randomUUID()}`);
     const failed = await send({ type: "save", capture: { url: "https://example.com", annotation: "Keep this question" } });
     assert.equal(failed.ok, false);
     assert.equal(data.captureState.status, "pending");
@@ -44,7 +44,7 @@ test("worker preserves a pending capture across restart and retries against its 
       }
       return new Response(Buffer.from(remoteContent, "base64").toString("utf8"));
     };
-    await import(`../extension/background.js?restart=${crypto.randomUUID()}`);
+    await import(`../background.js?restart=${crypto.randomUUID()}`);
     assert.deepEqual(permissions, { accessLevel: "TRUSTED_CONTEXTS" });
     const retried = await send({ type: "retry" });
     assert.equal(retried.ok, true);

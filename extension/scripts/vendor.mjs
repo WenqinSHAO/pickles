@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const destination = join(root, "extension/vendor");
+const destination = join(root, "vendor");
 const upstream = join(root, "node_modules/defuddle");
 const pkg = JSON.parse(await readFile(join(upstream, "package.json"), "utf8"));
 if (pkg.version !== "0.19.13") throw new Error("Review the adapter before changing the pinned Defuddle version.");

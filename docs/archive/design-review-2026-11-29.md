@@ -1,10 +1,12 @@
 # Pickles: Architecture and Security Design Review
 
-Review date: 2026-11-29. Companion to the [product brief](PERSONAL_READING_COMPANION_PROJECT_BRIEF.md).
+> Historical design snapshot, archived on 2026-11-29. Read the [current design](../design.md) and [next-session notes](../../NEXT_SESSION.md) first. Proposals and milestones below reflect the discussion at the time and do not define the current implementation.
+
+Review date: 2026-11-29. Companion to the [product brief](product-brief-2026-11-29.md).
 
 **Status:** design review and recommendations, not a completed security assessment. At the time of this review, no prototype, provider configuration, cryptographic implementation, or harness isolation had been tested. Recommendations below are proposed defaults, not decisions already accepted by the user.
 
-**Subsequent implementation scope:** the user chose a minimal plaintext URL-and-annotation Chrome extension using GitHub, with encryption deferred. Version 0.2 adds whole-chat ChatGPT text extraction; version 0.3 adds main-content Markdown extraction and clipboard output. The [README](README.md) describes the prototype and its validation limits. The encrypted architecture and verification stages below remain a reference for future work; the current prototype does not claim to satisfy them.
+**Subsequent implementation scope:** the user chose a minimal plaintext URL-and-annotation Chrome extension using GitHub, with encryption deferred. Version 0.2 adds whole-chat ChatGPT text extraction; version 0.3 adds main-content Markdown extraction and clipboard output. The [README](../../README.md) describes the prototype and its validation limits. The encrypted architecture and verification stages below remain a reference for future work; the current prototype does not claim to satisfy them.
 
 ## 1. Assessment
 

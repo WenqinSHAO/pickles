@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { capturePath, createCapture, normalizeSettings, saveCapture } from "../extension/core.js";
+import { capturePath, createCapture, normalizeSettings, saveCapture } from "../core.js";
 
 const settings = { owner: "example-user", repo: "pickles-inbox", token: "synthetic-test-token", branch: "" };
 const capture = () => createCapture({

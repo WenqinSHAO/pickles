@@ -2,36 +2,31 @@
 
 ## Project Structure & Module Organization
 
-This repository is at the discovery stage for a personal reading and thinking companion. `PERSONAL_READING_COMPANION_PROJECT_BRIEF.md` contains the starting assumptions, candidate functions, technical considerations, and open questions. Read it before proposing changes.
+Pickles has two modules: `extension/` handles browser ingestion, and `skills/pickles/` provides the user-facing workflow inside a general agent. Read `docs/design.md` for current direction and `NEXT_SESSION.md` for the latest handoff. Files under `docs/archive/` preserve historical proposals.
 
-There are currently no source, test, or asset directories. Introduce these when an implementation needs them, and document their responsibilities. Product name, architecture, storage, and agent integration remain undecided; do not present proposals as established requirements.
+The extension's manifest, JavaScript, UI, npm package, tests, and vendor tooling live together under `extension/`. Keep its loadable path stable. The skill contains `SKILL.md`, a config example, and a starter profile template. Personal instances belong in ignored local storage.
 
 ## Build, Test, and Development Commands
 
-No build system, dependency manifest, application entry point, or test runner is configured. Current review commands are:
+Run from the repository root:
 
-- `git status --short`: inspect working-tree changes.
-- `git diff --check`: check tracked changes for whitespace errors.
-- `git diff`: review edits to tracked files; inspect new files separately.
+- `npm --prefix extension run check`: check extension JavaScript syntax.
+- `npm --prefix extension test`: run Node's built-in tests with synthetic inputs.
+- `npm --prefix extension ci --ignore-scripts`: install pinned development dependencies when needed.
+- `npm --prefix extension run vendor`: regenerate the local Defuddle bundle and license notices when deliberately updating vendor assets.
 
-When adding executable code, document exact setup, run, and test commands alongside it. Do not assume a particular language or package manager.
+Load `extension/` unpacked in Chrome; no build is needed for the checked-in version. The skill needs no additional runtime. After documentation edits, verify relative links and run `git diff --check`.
 
 ## Coding Style & Naming Conventions
 
-Keep Markdown concise, with descriptive headings, short paragraphs, and fenced command examples. Match the brief’s terminology and distinguish user-established assumptions, hypotheses, and demonstrated results.
+Use two-space indentation and ES modules for extension JavaScript. Match existing naming and keep UI behavior straightforward. No formatter or linter is configured. Preserve third-party license notices; edit the adapter rather than the minified bundle.
 
-For future code, follow the chosen language’s standard indentation and naming conventions. Configure formatting and linting with the first implementation; neither is currently installed or required by this repository.
+## Testing & Contributions
 
-## Testing Guidelines
+Tests are named `*.test.js` under `extension/tests/`. Cover observable behavior for extraction, formatting, clipboard/upload boundaries, and retries. Do not use private captures or real tokens as fixtures. Report live checks separately from mocked tests.
 
-No testing framework or coverage threshold exists. Review documentation for consistency with the brief and verify referenced paths and commands. Future implementations should include focused behavioral tests and document their naming convention and execution command. Use synthetic or anonymized reading episodes as fixtures.
+Use concise imperative commit subjects, following `Add initial Pickles Chrome extension…` and `Add minimal Pickles agent skill…`. Describe behavior, validation, and material limitations; include screenshots for UI changes when useful.
 
-## Commit & Pull Request Guidelines
+## Privacy & Scope
 
-There is no commit history establishing a message convention. Use concise, imperative subjects, such as `Clarify source provenance requirements`. Keep changes focused.
-
-Pull requests should explain the problem, changes, validation performed, and unresolved assumptions. Link relevant issues when available; include screenshots for visual changes.
-
-## Privacy & Evidence
-
-Do not commit private notes, conversations, credentials, or personal reading archives. Preserve source attribution and distinguish user statements from assistant suggestions and external claims. Reading or discussing an idea does not establish endorsement.
+Keep credentials, captures, `skills/pickles/config.local.json`, and `skills/pickles/local/` out of commits. Distinguish user statements from agent inferences. Let the host agent choose discovery methods; avoid adding infrastructure or rigid prompts without demonstrated need.

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { readPageMarkdown, extractPageMarkdown } from "../extension/page.js";
-import { prepareCapture } from "../extension/capture.js";
-import { capturePath, serializeCapture, saveCapture } from "../extension/core.js";
+import { readPageMarkdown, extractPageMarkdown } from "../page.js";
+import { prepareCapture } from "../capture.js";
+import { capturePath, serializeCapture, saveCapture } from "../core.js";
 
 const url = "https://example.com/article";
 const article = { title: "Useful article", markdown: "## Evidence\n\nA [reference](https://example.com/ref).\n\n```html\n<svg></svg>\n```", author: "Example Author", published: "2026-11-29" };

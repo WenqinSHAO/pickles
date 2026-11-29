@@ -8,7 +8,7 @@ Pickles 0.2 adds whole-conversation text capture to its existing GitHub workflow
 - [VitorGaRi/chatgpt-exporter, exporter.js](https://github.com/VitorGaRi/chatgpt-exporter/blob/main/exporter.js): page-context extraction and following the current node back to the root. This informed branch selection and excluding internal context.
 - [Neautrino/copy-gpt](https://github.com/Neautrino/copy-gpt): documents full-chat export, current-version selection, and warnings for page-only fallback.
 
-These are research references, not bundled dependencies. Pickles implements a small adapter for its JSON capture format; no upstream source files are vendored. It does not add another export UI, format-conversion library, or scrolling engine.
+These are research references, not bundled dependencies. Pickles implements a small adapter for its JSON capture format; no upstream ChatGPT exporter source files are vendored. It does not add another export UI, format-conversion library, or scrolling engine.
 
 ## Behavior
 

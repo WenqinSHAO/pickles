@@ -1,0 +1,14 @@
+{
+  "name": "pickles",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check core.js && node --check chatgpt.js && node --check page.js && node --check capture.js && node --check background.js && node --check popup.js && node --check options.js",
+    "vendor": "node scripts/vendor.mjs"
+  },
+  "devDependencies": {
+    "defuddle": "0.19.13"
+  }
+}
