@@ -7,3 +7,5 @@ node_modules/
 *.crx
 *.zip
 captures/
+/skills/pickles/config.local.json
+/skills/pickles/local/
