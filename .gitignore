@@ -9,3 +9,6 @@ node_modules/
 captures/
 /skills/pickles/config.local.json
 /skills/pickles/local/
+/mobile/ios/.venv/
+/mobile/ios/build/
+__pycache__/

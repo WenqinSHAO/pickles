@@ -1,6 +1,6 @@
 # Pickles: Current Design
 
-Updated 2026-11-29. This is the current product direction. The [historical briefs and architecture review](archive/) preserve earlier exploration; they are not implementation requirements. See [NEXT_SESSION.md](../NEXT_SESSION.md) for the practical checkpoint.
+Updated 2026-12-02. This is the current product direction. The [historical briefs and architecture review](archive/) preserve earlier exploration; they are not implementation requirements. See [NEXT_SESSION.md](../NEXT_SESSION.md) for the practical checkpoint.
 
 ## Purpose and distinctive value
 
@@ -23,6 +23,15 @@ The extension captures the page the user explicitly chooses:
 Both Copy to clipboard and Send to GitHub include the user's annotation. GitHub is the current transport and inbox, not a permanent architectural commitment. Articles are `.md` files and ChatGPT/URL-only captures are `.json` files under `captures/YYYY/MM/`.
 
 The browser module contains its own package files, tests, tooling, dependencies, and extraction notes under `extension/`. Its loadable path remains unchanged.
+
+An experimental ingestion companion under [mobile/ios/](../mobile/ios/README.md)
+generates a native Safari share Shortcut for WeChat articles opened on iPhone.
+It captures loaded article text in Markdown, separates user annotation, previews
+the result, and offers clipboard or GitHub upload to the same inbox. It reuses
+an existing Shortcut builder and requires signing on a Mac. Generated workflow
+structure and synthetic extraction have been checked; Mac import and actual
+iPhone execution remain unverified. It adds no backend and preserves the same
+division between ingestion and agent interaction.
 
 ### Agent skill: user interaction
 

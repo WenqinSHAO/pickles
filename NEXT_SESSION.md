@@ -1,6 +1,22 @@
 # Pickles: Resume Here
 
-Checkpoint: 2026-11-29. The minimum idea is implemented in two modules and has been tried. Stop here for today; resume with real usage rather than expanding the architecture by default.
+Checkpoint: 2026-12-05. The extension and skill have been tried. The experimental iPhone ingestion Shortcut is documented and parked for now. Mac signing and device validation remain pending when this work resumes.
+
+## iPhone ingestion handoff
+
+Read [mobile/ios/README.md](mobile/ios/README.md). The unsigned artifact is
+`mobile/ios/build/Save to Pickles.unsigned.shortcut` (generated, ignored).
+When resuming this prototype, regenerate the artifact if needed, copy it to a Mac,
+sign with Apple's `shortcuts sign`, then AirDrop the signed file
+to iPhone. Supply repository, branch, and token during import. Try clipboard
+first from a WeChat article opened in Safari, then verify an upload in the inbox.
+
+The workflow reuses a pinned open-source Shortcut builder. Local tests check
+variable wiring, import questions, upload structure, and synthetic extraction;
+they do not establish that Shortcuts accepts or runs the file. No Mac signing,
+iPhone execution, or live GitHub upload has been performed for this prototype.
+It captures plain article text, excludes images/rich formatting, and has no
+persistent queue. The original Chrome extension and skill behavior is unchanged.
 
 ## What exists
 
@@ -29,11 +45,11 @@ The extension is version 0.3.0. All extension-related source, package files, tes
 
 ## Resume without losing context
 
-1. Run `git status --short` to see whether the documentation/layout cleanup still needs committing. Core milestones are `228789a` (extension) and `4601334` (skill).
+1. Run `git status --short` and `git log -5 --oneline` to check the current state. Core milestones are `228789a` (extension) and `4601334` (skill).
 2. Read the [current design](docs/design.md). Earlier material is preserved in [docs/archive/](docs/archive/) as historical exploration, not the current task list.
 3. Invoke the skill: “Use the Pickles skill at `skills/pickles/SKILL.md`.” It should read `config.local.json` beside the skill and the configured profile. Seed preferences can be supplied or revised if useful.
 4. Continue collecting real captures and try one discovery session. Record a concise observation about what was useful, obvious, repeated, or misunderstood; optionally give an aha rating or ask for a deep-dive context brief.
-5. Choose the next small change from demonstrated friction. No next feature is committed to yet.
+5. Choose the next small change from demonstrated friction. iPhone ingestion is parked until explicitly resumed.
 
 Personal configuration and state were left in place during cleanup. Defaults are `skills/pickles/config.local.json` and `skills/pickles/local/`; actual locations follow the private config. Browser token/settings remain in Chrome, independently of Git authentication used by the skill.
 

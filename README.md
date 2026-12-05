@@ -23,6 +23,8 @@ There is no dedicated backend, enforced discovery pipeline, background scheduler
 
 For ingestion, load the existing `extension/` directory at `chrome://extensions`. It remains at the same path after repository cleanup. Copying works without setup; sending requires the private inbox repository and token described in the [extension guide](extension/README.md).
 
+For iPhone WeChat ingestion, an experimental [Safari share Shortcut](mobile/ios/README.md) provides article text capture, annotation, preview, clipboard, and GitHub upload. Its generated file requires Mac signing; real-device validation is pending.
+
 For discovery, tell your agent:
 
 > Use the Pickles skill at `skills/pickles/SKILL.md`.
@@ -38,6 +40,7 @@ extension/                  Chrome extension and its development tooling
   scripts/                  Vendor-bundle regeneration
   tests/                    Node tests with synthetic data
   vendor/                   Bundled Defuddle and license notices
+mobile/ios/                 Experimental Safari Shortcut generator and setup guide
 skills/
   README.md                 Agent-side setup and usage
   pickles/                  Portable skill and starter templates

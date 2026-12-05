@@ -1,0 +1,2 @@
+# GPL-3.0-or-later; pinned authoring dependency, not an iPhone runtime.
+shortcut-lib @ git+https://github.com/findlaywebb/shortcut-lib.git@535d51e6ca1a5329a24018349ebd7552ac206dd8
