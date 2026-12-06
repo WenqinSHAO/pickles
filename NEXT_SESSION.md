@@ -1,20 +1,20 @@
 # Pickles: Resume Here
 
 Checkpoint: 2026-12-06. Design commit: `fe0bb2a` (Codex App Server integration).
-The backend implementation follows that design and remains separate from the
-design commit. Check `git status --short` before continuing.
+Implementation commit: `4737fae`, separate from the design commit. Startup and
+documentation refinements follow it; check `git status --short` before continuing.
 
 ## Start the app
 
 ```sh
 python3 -m backend
-# In another terminal:
-python3 -m backend link
 ```
 
-Open the printed one-use connection URL on the same machine. Check for an existing
+Open the login URL printed at startup on the same machine. If it has expired,
+`python3 -m backend link` generates a fresh one. Check for an existing
 server on port 4173 before starting another. Codex must be installed/authenticated
-on that host; it starts lazily. Read [backend/README.md](backend/README.md) for
+on that host; Pickles starts it in the background during server startup.
+Read [backend/README.md](backend/README.md) for
 configuration, API behavior, data ownership, recovery, and known limits.
 
 Try a small grounded request first: “What is worth exploring in my inbox, relative
@@ -62,11 +62,22 @@ Synthetic tests cover atomic versioned saves, conflicts/retries, recovery, scope
 publication, cancellation, migration, a local Git remote, native protocol routing,
 and authenticated HTTP/SSE/preview access. Live Codex checks are separate from
 mocked protocol tests. The smoke command uses disposable synthetic data only.
-The implementation checkpoint passed 20 backend tests, four HTTP tests, the
-preview bridge test, web syntax checks, skill validation, and relative-link checks.
+The startup checkpoint passed 23 backend tests and five HTTP tests. The latest
+web work adds Markdown and static SVG rendering, preserves completed message DOM
+during streaming, and gives chat full width until an experience is opened above
+it. Tests also cover hostile markup and the open/close transition without losing
+the composer draft. Run `npm --prefix web ci --ignore-scripts` before web tests
+on a fresh checkout. Runtime renderer modules are bundled locally.
 A live Codex turn also read a file-only random marker, edited its prepared profile,
 and published through the scoped helper successfully. Browser testing was blocked
-by the unavailable browser host.
+by the unavailable browser host. The user subsequently confirmed the web/Codex
+connection works; the latest rendering/layout changes remain unverified visually.
+
+Conversation direction under discussion: favor a continuing default Pickles chat,
+durable profile/notes, and native thread compaction over resetting to an old
+skill-loaded snapshot. Codex App Server exposes `thread/compact/start`, also
+present in the locally inspected schema. No compaction endpoint or new automatic
+rollover policy has been implemented; conversation controls are unchanged.
 
 ```sh
 python3 -m unittest discover -s backend/tests

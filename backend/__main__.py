@@ -25,7 +25,10 @@ def main():
     try:
         server = make_server(app)
         print(f'Pickles: http://127.0.0.1:{config["port"]}', flush=True)
-        print("Connect privately: python3 -m backend link", flush=True)
+        print(f'Open to log in: http://127.0.0.1:{config["port"]}/#connect={app.ticket()}', flush=True)
+        print("Starting Codex App Server in the background…", flush=True)
+        print("If the login link expires: python3 -m backend link", flush=True)
+        app.runtime.start_background()
         try: server.serve_forever()
         except KeyboardInterrupt: pass
         finally: server.server_close()

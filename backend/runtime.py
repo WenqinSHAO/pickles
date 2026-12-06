@@ -19,6 +19,8 @@ class Runtime:
         self.factory = rpc_factory
         self.rpc = None
         self.rpc_lock = threading.Lock()
+        self.startup_lock = threading.Lock()
+        self.startup_thread = None
         self.queue = queue.Queue()
         self.events = queue.Queue()
         self.runs = {}
@@ -46,9 +48,27 @@ class Runtime:
             for work in state["works"].values(): work["open"] = False
         self.store.update(mutate)
 
+    def start_background(self):
+        with self.startup_lock:
+            if self.stopping or (self.startup_thread and self.startup_thread.is_alive()): return
+            def connect():
+                try: self.start()
+                except Exception: pass # start() exposes the failure through /runtime.
+            self.startup_thread = threading.Thread(target=connect, daemon=True)
+            self.startup_thread.start()
+
     def start(self):
+        try: return self._connect()
+        except Exception as error:
+            message = str(error) if isinstance(error, Problem) else "Codex could not start. Check the configured codex command and host authentication, then restart Pickles."
+            self.status = {"status": "login_required" if isinstance(error, Problem) and error.code == "login_required" else "failed", "error": message}
+            raise
+
+    def _connect(self):
         with self.rpc_lock:
             if self.rpc and not self.rpc.closed: return self.status
+            if self.stopping: raise Problem("runtime_unavailable", "Backend is shutting down.", 503)
+            self.status = {"status": "starting"}
             skill = REPO / "skills" / "pickles" / "SKILL.md"
             if not skill.is_file(): raise Problem("skill_unavailable", "The configured Pickles skill is missing.", 503)
             command = [self.config["codex_binary"], "app-server", "--stdio"]
@@ -68,14 +88,16 @@ class Runtime:
             generation = self.generation
             self.rpc = self.factory(command, REPO, lambda message: self.events.put({**message, "_generation": generation}))
             try:
+                if self.stopping: raise Problem("runtime_unavailable", "Backend is shutting down.", 503)
                 self.rpc.request("initialize", {"clientInfo": {"name": "pickles", "title": "Pickles", "version": "0.1.0"}, "capabilities": {"experimentalApi": False}})
                 self.rpc.notify("initialized")
                 account = self.rpc.request("account/read", {"refreshToken": False})
                 authenticated = bool(account.get("account")) or not account.get("requiresOpenaiAuth", True)
                 self.status = {"status": "ready" if authenticated else "login_required", "authenticated": authenticated,
                                "read_scope": "sandbox_restricted" if self.read_restrictions else "skill_guided", "write_scope": "current_work_folder"}
-                if not authenticated: raise Problem("login_required", "Run codex login on this host, then reconnect Codex in Pickles.", 503)
+                if not authenticated: raise Problem("login_required", "Run codex login on this host, then restart Pickles.", 503)
             except Exception:
+                self.generation += 1 # Ignore disconnect events from this failed connection.
                 self.rpc.close(); self.rpc = None
                 raise
             return self.status
@@ -286,4 +308,5 @@ class Runtime:
         self.stopping = True
         self.queue.put(None); self.events.put(None)
         if self.rpc: self.rpc.close()
+        if self.startup_thread: self.startup_thread.join(timeout=50)
         self.worker.join(timeout=50); self.event_worker.join(timeout=3)

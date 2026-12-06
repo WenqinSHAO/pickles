@@ -1,5 +1,6 @@
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -39,6 +40,29 @@ class RuntimeTests(unittest.TestCase):
         self.runtime.submit(self.cid,{'message_id':'message-2','text':'Continue'})
         wait_for(self,lambda:len(self.runtime.conversation(self.cid)['messages'])==4)
         self.assertEqual(self.runtime.conversation(self.cid)['codex_thread_id'],'thread-synthetic')
+    def test_background_start_is_nonblocking_and_does_not_run_a_model_turn(self):
+        entered, release = threading.Event(), threading.Event()
+        calls = []
+        def delayed_factory(command, cwd, callback):
+            calls.append(command); entered.set(); release.wait(3)
+            return fake_factory(command, cwd, callback)
+        self.runtime.factory = delayed_factory
+        self.runtime.start_background()
+        self.assertTrue(entered.wait(2))
+        self.assertEqual(self.runtime.status['status'], 'starting')
+        self.assertEqual(self.runtime.conversation(self.cid)['turns'], [])
+        self.runtime.start_background()
+        release.set()
+        wait_for(self, lambda: self.runtime.status['status'] == 'ready')
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(self.runtime.conversation(self.cid)['messages'], [])
+    def test_background_start_reports_failure_without_closing_the_app(self):
+        def broken_factory(*args): raise OSError('synthetic unavailable executable')
+        self.runtime.factory = broken_factory
+        self.runtime.start_background()
+        wait_for(self, lambda: self.runtime.status['status'] == 'failed')
+        self.assertIn('Codex could not start', self.runtime.status['error'])
+        self.assertEqual(self.runtime.conversation(self.cid)['messages'], [])
     def test_approval_decision_is_returned_and_stale_answers_fail(self):
         self.runtime.submit(self.cid,{'message_id':'approval-message','text':'approval-test'})
         approval=wait_for(self,lambda:self.runtime.conversation(self.cid)['approvals']) [0]

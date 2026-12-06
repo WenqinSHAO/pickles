@@ -1,37 +1,77 @@
 # Pickles backend
 
-A local Python 3.10+ backend with a shared file store and a managed Codex App
-Server connection. No SQL database or Python package installation is required.
-The server is currently supported on Linux/macOS (POSIX file locking).
+The backend is the local Python server for the Pickles app. It serves the browser
+files in `web/`, stores the shared records, pulls new captures from the GitHub
+inbox, and connects chat requests to Codex App Server. You start one server for
+all of these responsibilities.
 
-## Start
+## Start and connect
 
-From the repository root:
+Requirements: Python 3.10+ on Linux/macOS, Git, and an installed `codex` command
+with an authenticated account. Run `codex login` if authentication is needed.
+Python uses only the standard library; the implementation uses POSIX file locking.
+No frontend build or Python package installation is required.
+
+Run from the repository root:
 
 ```sh
 python3 -m backend
 ```
 
-In another terminal, generate a one-use connection link:
+This runs `backend/__main__.py`, serves the app at `http://127.0.0.1:4173`, prints
+a browser login URL, and starts Codex App Server in the background. Open the
+printed **login URL**. The page shows Codex starting, ready, or an error. There
+is no separate Codex launch command or connection button.
+
+The browser login link authenticates access to your local Pickles records; it is
+separate from Codex authentication. It can be used once and expires after two
+minutes. The page exchanges it for a session cookie and removes the ticket from
+the URL. If you need a fresh link while the server is running, use this optional
+command in another terminal:
 
 ```sh
 python3 -m backend link
 ```
 
-Open the printed URL in the browser. The short-lived ticket is exchanged for an
-HttpOnly, SameSite session cookie and removed from the URL by the page. It is not
-a permanent API token. Do not share the connection link. Use `127.0.0.1`, not a
-public bind address. Stop the backend with Ctrl+C; closing a tab does not stop it.
+Use the printed `127.0.0.1` address. Stop the app with Ctrl+C; closing a tab does
+not stop it. Codex App Server is required for agent work and is started even
+before you send a message. If Codex fails to initialize, the server remains
+available and the page explains the failure; fix the reported problem and restart
+Pickles. Starting Codex alone does not submit a model turn or read personal captures.
 
-Codex starts lazily on the first message or **Connect Codex**. The host must have
-`codex` on PATH and an authenticated account (`codex login` when needed). The
-backend invokes `codex app-server --stdio`, initializes it, explicitly includes
-`skills/pickles/SKILL.md`, and owns its process/thread/turn lifecycle. Model settings
-inherit the host's Codex configuration unless `model` is explicitly configured.
-Records are stored locally; prompts and agent-selected context go to the configured
-Codex model service. A local backend does not make model computation offline.
+The backend runs `codex app-server --stdio` and explicitly loads
+`skills/pickles/SKILL.md`. Model settings inherit the host's Codex configuration
+unless `model` is set in the Pickles config. Records are stored locally; requests
+and agent-selected context go to the configured Codex model service.
 
-`pickles.local.json` is private and gitignored. Optional settings:
+### Configure the inbox
+
+The existing installation's inbox and personal records have already been moved
+to root `local/`. Leave that configuration in place when resuming here.
+
+For a **fresh checkout**, first clone your private inbox using your normal host
+Git authentication. For example, from the repository root:
+
+```sh
+mkdir -p local
+git clone https://github.com/YOUR_ACCOUNT/pickles-inbox.git local/inbox
+```
+
+Replace `YOUR_ACCOUNT` with the repository owner. Do not put a token in the URL or
+source files. The backend reuses the checkout's Git authentication; it does not
+read the Chrome extension's saved token. An existing checkout elsewhere can be
+used by setting `inbox_path` below. The backend refreshes a checkout; it does not
+create or clone one automatically.
+
+On an empty data directory, starting the server creates a starter profile and
+notes. Seed interests can be added in Profile or discussed with the agent.
+Without a usable inbox checkout, refresh reports an error; local records remain
+available.
+
+### Local configuration
+
+`pickles.local.json` at the repository root is optional and gitignored. These are
+the defaults when no overrides are provided:
 
 ```json
 {
@@ -43,150 +83,190 @@ Codex model service. A local backend does not make model computation offline.
 }
 ```
 
-Relative paths resolve against that config's directory. `--config /path/to/file`
-works for serve/link/migrate. The CLI keeps backend API credentials in
-`local/.server/client-token`, outside every served asset path and model context.
-
-## Data layout and ownership
-
-```text
-local/                         Ignored personal data; outside the skill
-  documents/                   Readable shared Markdown/JSON projections
-  inbox/                       Git checkout, maintained only by backend
-  experiences/                 Immutable published/preserved versions
-  agent-work/work-.../          One writable work area per model turn
-    backend-context.json       Paths, freshness, source and publishing guidance
-    documents/                 Prepared editable document copies
-    output/, checks/           New material and tests
-    publish.py                 Scoped publication helper
-    .access.json               Own-work capability; never print/publish it
-  .server/                     Authoritative state, versions, writer lock, sync,
-                               authentication, and private protocol metadata
-  backups/                     Migration backup, not served or model context
-```
-
-The authoritative state is versioned UTF-8 JSON with document content and prior
-versions, messages, publication permissions, retry receipts, and change summaries.
-An atomic file replacement commits content and its change record together. Readable
-files rebuild from it after an interrupted projection. Saves reject unexpected
-out-of-band edits to those files instead of silently adopting/overwriting them.
-Use the API or prepared-copy publication; arbitrary direct-file import is not yet
-implemented. The first store favors inspectability over large-history efficiency:
-full state is rewritten on a commit, and history is retained without compaction.
-This storage detail is isolated behind `Store` and is not the experience schema.
-
-The backend refreshes the inbox before a turn when due and on **Refresh inbox**.
-It uses `git pull --ff-only`, refuses a dirty checkout, retains the last successful
-sync on failure, and exposes freshness/error information. Git credentials stay
-host-side. The fetched commit is distinct from the profile's semantic reviewed
-checkpoint. Downloading never marks a capture reviewed.
-
-No background model research is scheduled. Saving a profile or feedback does not
-start Codex. The skill has no inbox checkout, private profile, or Git/bootstrap
-responsibility; it uses the context supplied by this backend.
-
-## Web and API behavior
-
-Explore provides natural-language chat, queued turns, live response updates, native
-approval/clarification decisions, cancellation, and published experience links.
-History shows structured propositions/explicit user feedback and preserved
-experiences; earlier narrative history stays in the real profile and interaction
-notes rather than being turned into invented ratings or event dates. Profile
-edits the actual shared documents with version checks. Unsaved/conflicting drafts
-remain in the editor; copying a draft does not claim it was saved.
-
-All private endpoints are authenticated. Browser writes also enforce origin checks;
-Host checks prevent serving another hostname. Normal clients use cookie sessions;
-a local CLI can use the private bearer token. A per-work capability only admits
-that area's publication operation and is checked against the active turn.
-
-Implemented API groups (`/api/v1`):
-
-- `GET /workspace`, `GET /documents/{id}[?version=N]`, `PUT /documents/{id}`.
-- `GET /changes?after=TOKEN&wait_seconds=N`, `GET /events?after=TOKEN` (SSE).
-- `GET|POST /conversations`, `GET /conversations/{id}`,
-  `POST /conversations/{id}/messages`.
-- `POST /conversations/{id}/turns/{turn}/cancel`,
-  `POST /conversations/{id}/approvals/{approval}`.
-- `GET /runtime`, `POST /runtime/start`, `GET /inbox/status`, `POST /inbox/refresh`.
-- `POST /agent-work/{work_id}/publish` with a scoped capability or host session.
-- `POST /experiences/{id}/preview` returns a short-lived, read-only asset URL.
-- `POST /connection-link` (CLI bearer), `POST /session` (one-use ticket).
-
-A document save supplies `save_id`, `based_on_version`, `content_type`, and `text`.
-A chat submission supplies a unique `message_id` and `text`. Same-ID/same-content
-retries return the original receipt; conflicting reuse is rejected. Publication
-uses the same principle. Native Codex submission timeouts are marked uncertain,
-not automatically retried: the provider may already have accepted the turn.
-
-Document, transcript, and runtime updates are persisted and announced via SSE;
-reply text is checkpointed at most twice per second. Browsers recover by reading
-current conversation state, with polling as a connection fallback. Interrupted
-backend turns are marked `outcome_unknown` on restart and not silently replayed.
-Queued, not-yet-dispatched turns can continue. Multiple conversations currently
-share one serial dispatcher, avoiding concurrent model writers initially.
-
-## Guardrails and limits
-
-Only the current agent work folder is passed as a writable sandbox root. Other
-work areas, live documents, inbox, credentials, and published versions are outside
-its permitted writing scope. Publication additionally checks server-owned starting
-versions and active-turn state; an old/cancelled turn cannot publish. Known
-command/file approval requests support allow once/decline/cancel, native user
-questions support answer fields, and permission requests show their actual scope.
-Unsupported request methods fail closed. No approvals are automatically accepted.
-
-The backend checks the installed Codex-generated schema before sending restricted
-read settings. The installed 0.173.0 schema lacks `readOnlyAccess`; on this version,
-**read scope is skill-guided, not an enforced restricted-read sandbox**. The page
-and `/runtime` expose that limitation. Write roots and publication capabilities
-are separate enforced checks. Use only a trusted local agent/account in this
-version; do not describe it as a hostile-agent isolation system. Codex home/auth
-and configured external tools retain their own host settings.
-
-Generated experiences receive a read-only grant for their own bundle, no API or
-publication credential. Responses enforce a script-only opaque-origin sandbox,
-no connection APIs, forms, or nested frames. Host messages accept only bounded
-state/resize/restore operations from the selected frame and channel. Experience
-controls are working state, not ratings or evidence of insight.
-
-The first release does not provide remote access, user accounts, autonomous
-scheduling, generic third-party approval/elicitation UIs, or strong read isolation
-on older Codex binaries. Actual preview rendering depends on a real browser check.
-
-## Migration
-
-The existing installation has been migrated with:
+Relative paths resolve against the config file's directory. To use another
+config file, pass `--config /path/to/file` to both server and link commands:
 
 ```sh
-python3 -m backend migrate
+python3 -m backend --config /path/to/file
+python3 -m backend link --config /path/to/file
 ```
 
-The helper backs up skill-local data, preserves Markdown bytes, relocates the inbox
-and its authentication helper, updates its Git helper path, and preserves linked
-published experiences. Credentials are excluded from registered documents. The
-old web runtime data/source is private backup material, not another active store.
-Old `/local/experiences/...` links remain accepted by the backend. Do not rerun
-migration into a different populated data directory or delete backups before
-reviewing the migrated records. The migration receipt includes document hashes.
+The backend keeps its local API credential at `local/.server/client-token` by
+default. The connection-link command uses it; it is not the GitHub token and is
+not included in agent context or served as a browser asset.
 
-## Validation
+## What happens when you send a message
+
+1. The browser sends the text to the backend, which saves it and queues a turn.
+   A **conversation** is the continuing chat; a **turn** processes one submitted
+   message. Conversations currently share one serial processing queue.
+2. If inbox refresh is due, the backend runs `git pull --ff-only`. Clicking
+   **Refresh inbox** also requests a refresh. It refuses to pull over local
+   changes and reports errors while keeping the available checkout.
+3. The backend prepares a folder containing document copies, source paths, inbox
+   status, and a save helper. It creates or resumes the conversation's Codex
+   thread and sends the message with the Pickles skill explicitly loaded.
+4. Codex reasons and uses tools. Replies, supported approval requests, and
+   clarifying questions return to the browser. The user can stop the turn.
+5. The agent can edit prepared files and submit selected results through
+   `publish.py`. The backend checks permission and document versions before
+   saving them to the shared records.
+
+**Publish** here means save a selected result into the local Pickles data. It
+does not expose it publicly or upload it to GitHub. Generated experiences are
+HTML/CSS/JavaScript explanations or tools that the app can display.
+
+Downloading a capture does not mean the agent has read it. The backend records
+the fetched Git commit; the profile's reviewed checkpoint advances only when the
+agent actually reviews the corresponding material. Saving profile information or
+feedback does not itself start an agent turn. Background research is not scheduled.
+
+## Where personal data is stored
+
+All paths below are under `data_dir` (root `local/` by default), outside the skill:
+
+```text
+local/
+  documents/                   Readable copies of saved Markdown/JSON records
+  inbox/                       Git checkout containing captures
+  experiences/                 Published experience versions
+  agent-work/work-.../          One prepared folder per agent turn
+    backend-context.json       Source paths, freshness, and save guidance
+    documents/                 Editable copies of shared records
+    output/, checks/           New material and its checks
+    publish.py                 Helper for submitting selected results
+    .access.json               Secret permitting this work area's publication
+  .server/                     Saved state, versions, authentication, and bookkeeping
+  backups/                     Backups from the earlier local-file reorganization
+```
+
+The saved source of truth is `.server/state.json`: versioned JSON containing
+records, prior versions, conversations, save receipts, and change summaries.
+`documents/` contains readable copies rebuilt from that state. Edit through the
+Profile page/API or a prepared agent copy plus `publish.py`. Direct edits to the
+live readable files are detected and stop saves for reconciliation; they are
+not silently imported or overwritten.
+
+A save commits the JSON state by atomic file replacement, then updates the
+readable files. On restart, interrupted file updates are rebuilt, preserving
+conflicting bytes privately. Only one backend can own a data directory at a time.
+The current store rewrites its full state on each commit and retains history;
+large-history optimization is not implemented. No SQL database is required.
+
+## Access boundaries
+
+Private API requests require a browser session or the local API credential.
+Host and browser-origin checks restrict access to the expected local address.
+An agent's per-work secret permits only its own publication operation, not general
+API access. Saving a prepared document checks the version it started from; newer
+user edits cause a conflict. Closed or cancelled turns cannot publish new results.
+
+Only the current agent work folder is passed as a writable Codex sandbox root.
+The skill also instructs the agent to read only supplied paths and leave live
+records, inbox captures, published versions, other turns, and credentials alone.
+The backend checks which read restrictions the installed Codex schema supports.
+The tested **Codex 0.173.0 lacks restricted-read support**, so read scope on that
+version is guided by instructions rather than enforced filesystem isolation.
+The UI reports this distinction. Host Codex tools and authentication retain
+their own settings.
+
+Supported command/file approvals are shown for an explicit decision; permission
+requests show their requested scope. Nothing is automatically approved, and
+unsupported approval methods are rejected. Generated previews receive only a
+short-lived asset link for their own bundle, no API credentials. Sandbox and
+content-security rules prevent network API access, forms, and nested frames.
+
+## Developer map
+
+| File | Responsibility |
+| --- | --- |
+| `__main__.py` | Server, connection-link, and legacy-data-move commands |
+| `server.py` | HTTP routes, browser sessions, static assets, and preview access |
+| `runtime.py` | Codex startup, conversation/thread mapping, turn queue, approvals, cancellation |
+| `rpc.py` | Bidirectional JSON messages over the Codex subprocess's standard input/output |
+| `sync.py` | Inbox Git refresh and freshness reporting |
+| `store.py` | Versioned shared records, checked saves, and change history |
+| `work.py`, `agent.py` | Prepared work folders and checked publication helper |
+| `templates/` | Initial document content |
+| `tests/`, `smoke.py` | Automated tests and optional live Codex check |
+
+### API overview
+
+All routes below begin with `/api/v1`. See
+[shared-workspace-api.md](../docs/shared-workspace-api.md) for design rationale;
+this table lists the implemented operations.
+
+| Purpose | Operations |
+| --- | --- |
+| Connect the browser | `POST /connection-link`, `POST /session` |
+| Read/save shared records | `GET /workspace`, `GET /documents/{id}[?version=N]`, `PUT /documents/{id}` |
+| Follow saved changes | `GET /changes?after=TOKEN&wait_seconds=N`, `GET /events?after=TOKEN` |
+| Conversations | `GET` or `POST /conversations`, `GET /conversations/{id}` |
+| Agent interaction | `POST /conversations/{id}/messages`, `POST /conversations/{id}/turns/{turn}/cancel`, `POST /conversations/{id}/approvals/{approval}` |
+| Codex and inbox status | `GET /runtime`, `POST /runtime/start`, `GET /inbox/status`, `POST /inbox/refresh` |
+| Accept agent output | `POST /agent-work/{work_id}/publish` |
+| Open an experience | `POST /experiences/{id}/preview` |
+
+Document saves supply `save_id`, `based_on_version`, `content_type`, and `text`.
+Chat submissions supply `message_id` and `text`. Retrying the same ID with the
+same content returns the original receipt; reusing it for different content is
+rejected. The agent helper's contract is in
+[publishing.md](../skills/pickles/references/publishing.md).
+
+The browser follows saved change notifications through server-sent events (SSE),
+an HTTP connection carrying updates from server to browser. Reply text is saved
+at most twice per second. The browser rereads current records and uses polling
+if the event connection is unavailable.
+
+An unacknowledged Codex submission may already have started, so it is marked
+uncertain rather than automatically retried. After a backend restart, previously
+active turns become `outcome_unknown`; queued turns can continue. This avoids
+silently performing the same agent work twice.
+
+### Validation
+
+Run from the repository root:
 
 ```sh
 python3 -m unittest discover -s backend/tests
 python3 -m unittest discover -s backend/tests -p http_checks.py
 npm --prefix web run check
-python3 /path/to/skill-creator/scripts/quick_validate.py skills/pickles
+npm --prefix web test
 ```
 
-The HTTP suite needs loopback socket permission. Tests use synthetic data, temporary
-Git remotes, and a synthetic JSON-RPC peer, never real inbox fixtures or credentials.
+Automated tests use temporary example files, a temporary local Git remote, and a
+simulated Codex protocol process. They check real storage, Git, publication, and
+HTTP code without accessing private captures or making model calls. The HTTP
+suite requires permission to open local sockets.
 
-An optional **live model request** with isolated synthetic files is explicit:
+A separate optional check makes a **real Codex model request**:
 
 ```sh
 python3 -m backend.smoke
 ```
 
-This uses the configured Codex account and may consume model usage. It imports no
-personal records. Report its result separately from the mocked protocol tests.
+It uses the configured Codex account with a disposable profile, verifies reading,
+editing, publication, and reply completion, and may consume model usage. It does
+not import the personal inbox. This live check passed during implementation;
+actual browser rendering and an end-to-end personal-data trial remain unchecked.
+
+### Existing installation data move
+
+This section records a one-time change to the original development installation,
+not a required setup step for a fresh checkout. Earlier personal files existed
+under `skills/pickles/local/`. The command below moved them outside the skill:
+
+```sh
+python3 -m backend migrate
+```
+
+Here **migration** means relocating existing files: profile, interaction notes,
+research bets, inbox checkout, and its Git authentication helper. Markdown bytes
+were preserved, helper paths updated, and linked experience bundles retained.
+The old web experiment was backed up, not merged into another active data store.
+No GitHub capture format or remote repository was transformed.
+
+Backups are under `local/backups/`; the receipt and document hashes are in
+`local/.server/migration.json`. Existing old experience URLs remain accepted.
+Keep the backups until the relocated records have been reviewed. Do not run this
+command to initialize empty data or into another populated data directory.

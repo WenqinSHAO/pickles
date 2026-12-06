@@ -1,9 +1,15 @@
+import { createChatRenderer } from './chat-renderer.js';
+import { createTranscript } from './transcript.js';
+
 const $ = selector => document.querySelector(selector);
+const transcript = createTranscript($('#messages'), createChatRenderer(document));
 let connected = false, current = null, conversations = [], catalog = null;
 let selectedDocument = null, documentDirty = false, selectedView = 'chat';
 let renderedConversation = '', renderedApprovals = '', polling = false, changeStream, refreshPending = false;
 let activePreview = null, pendingPreview = null, previewState = null, stateTimer, pendingStateSave;
 let stateWrites = Promise.resolve();
+let renderedConversationId = null;
+let previewRequest = 0;
 const id = () => crypto.randomUUID();
 const node = (tag, text = '', className = '') => { const item = document.createElement(tag); item.textContent = text; item.className = className; return item; };
 function button(text, action) { const item = node('button', text, 'button'); item.type = 'button'; item.addEventListener('click', () => { try { Promise.resolve(action()).catch(showError); } catch (error) { showError(error); } }); return item; }
@@ -27,7 +33,7 @@ function view(name) {
 async function loadCatalog() {
   catalog = await api('/workspace');
   connected = true; $('#connect-panel').hidden = true; $('#app').hidden = false;
-  $('#connection-state').textContent = 'Shared local workspace';
+  await refreshRuntime();
   const sync = catalog.inbox;
   $('#inbox-status').textContent = sync.status === 'fresh' ? `Inbox refreshed ${new Date(sync.last_sync_at).toLocaleTimeString()}` : sync.error || 'Inbox has not been refreshed yet';
   const select = $('#document-select'), previous = select.value;
@@ -61,21 +67,18 @@ async function sendMessage(text) {
 async function refreshConversation() {
   if (!current) return renderWelcome();
   const conversation = await api(`/conversations/${current}`);
-  const runtime = await api('/runtime');
-  if (runtime.read_scope === 'skill_guided') $('#scope-note').textContent = 'Writes are sandboxed to the current work folder. This Codex version guides read scope through the skill; restricted reads are not enforced.';
+  if (renderedConversationId !== current) {
+    transcript.clear(); renderedConversationId = current; renderedConversation = ''; renderedApprovals = '';
+  }
   const signature = JSON.stringify([conversation.messages, conversation.turns, conversation.artifacts]);
   if (signature !== renderedConversation) {
     renderedConversation = signature;
     const container = $('#messages'), nearEnd = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
-    container.replaceChildren();
-    if (!conversation.messages.length) renderWelcome();
-    for (const message of conversation.messages) {
-      const wrapper = node('article', '', 'message ' + message.role);
-      wrapper.append(node('span', message.role === 'user' ? 'You' : 'Pickles', 'speaker'), node('div', message.text, 'text')); container.append(wrapper);
-    }
+    const items = conversation.messages.map(message => ({ key: message.message_id, label: message.role === 'user' ? 'You' : 'Pickles', text: message.text, role: message.role }));
     const active = conversation.turns.find(turn => ['starting', 'working', 'awaiting_user'].includes(turn.status));
-    if (active?.text) { const wrapper = node('article', '', 'message'); wrapper.append(node('span', 'Pickles · in progress', 'speaker'), node('div', active.text, 'text')); container.append(wrapper); }
-    for (const artifact of conversation.artifacts || []) container.append(button('Open experience: ' + artifact.title, () => openExperience(artifact)));
+    if (active?.text) items.push({ key: 'reply-' + active.turn_id, label: 'Pickles · in progress', text: active.text });
+    for (const artifact of conversation.artifacts || []) items.push({ key: 'artifact-' + artifact.experience_id, action: () => button('Open experience: ' + artifact.title, () => openExperience(artifact)) });
+    if (items.length) transcript.update(items); else renderWelcome();
     if (nearEnd) container.scrollTop = container.scrollHeight;
     const latest = conversation.turns.at(-1), pending = conversation.turns.find(turn => ['queued', 'starting', 'working', 'awaiting_user'].includes(turn.status));
     $('#turn-status').textContent = pending ? pending.status.replaceAll('_', ' ') : latest ? latest.status.replaceAll('_', ' ') : 'Ready for a question';
@@ -87,7 +90,7 @@ async function refreshConversation() {
   if (approvalSignature !== renderedApprovals) { renderedApprovals = approvalSignature; renderApprovals(conversation.approvals); }
 }
 function renderWelcome() {
-  const container = $('#messages'); container.replaceChildren();
+  const container = $('#messages'); transcript.clear();
   const welcome = node('div', '', 'empty'); welcome.append(node('h2', 'An invitation, before an interface.'), node('p', 'Ask for a worthwhile connection or bring a question of your own. Start simply; an experiment can follow when it helps.'));
   const choices = node('div', '', 'starter-buttons');
   for (const text of ['What is worth exploring in my inbox?', 'What would be new relative to our recent discussions?']) choices.append(button(text, () => sendMessage(text)));
@@ -159,21 +162,27 @@ async function renderHistory() {
   if (!count) props.append(node('p', 'No structured propositions published yet. Your existing explorations remain in the shared profile and interaction notes; no history has been inferred from their prose.', 'empty'));
 }
 async function openExperience(record) {
+  const request = ++previewRequest;
   flushStateSave();
   const result = await api('/experiences/' + record.experience_id + '/preview', {});
   const key = 'state-' + record.experience_id;
   let stateDocument;
   try { stateDocument = await api('/documents/' + key); } catch (error) { if (error.code !== 'not_found') throw error; }
+  if (request !== previewRequest) return;
   const state = { key, version: stateDocument?.document_version ?? null, state: stateDocument ? JSON.parse(stateDocument.text) : {} };
   const frame = document.createElement('iframe'), channel = id(); frame.title = record.title; frame.sandbox = 'allow-scripts'; frame.referrerPolicy = 'no-referrer'; frame.src = result.url + '#' + channel;
-  if (pendingPreview) pendingPreview.frame.remove();
+  if (pendingPreview) { clearTimeout(pendingPreview.timer); pendingPreview.frame.remove(); }
   pendingPreview = { frame, channel, state, title: record.title };
   frame.hidden = true; $('#experience-frame').append(frame);
+  $('#experience-panel').hidden = false; $('#chat-view').classList.add('with-experience');
+  $('#experience-title').textContent = activePreview?.title || record.title;
   $('#experience-note').textContent = 'Preparing the experience…'; view('chat');
-  setTimeout(() => {
+  $('#experience-panel').scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  pendingPreview.timer = setTimeout(() => {
     if (pendingPreview?.frame !== frame) return;
     frame.remove(); pendingPreview = null;
     $('#experience-note').textContent = 'The experience did not become ready. The previous view was kept.';
+    if (!activePreview) showError(new Error('The experience did not become ready. Close it to return to the full chat.'));
   }, 20000);
 }
 function flushStateSave() {
@@ -189,6 +198,8 @@ window.addEventListener('message', event => {
   if (pendingPreview && event.source === pendingPreview.frame.contentWindow && event.data?.channel === pendingPreview.channel) {
     if (event.data.type === 'pickles:mounted') pendingPreview.frame.contentWindow.postMessage({ type: 'pickles:restore', channel: pendingPreview.channel, state: pendingPreview.state.state }, '*');
     if (event.data.type === 'pickles:ready') {
+      flushStateSave();
+      clearTimeout(pendingPreview.timer);
       activePreview?.frame.remove(); activePreview = pendingPreview; previewState = pendingPreview.state; pendingPreview = null;
       activePreview.frame.hidden = false; $('#experience-title').textContent = activePreview.title;
       $('#experience-note').textContent = 'Published version. Use the chat to question or revise its framing.';
@@ -205,12 +216,17 @@ window.addEventListener('message', event => {
     stateTimer = setTimeout(flushStateSave, 750);
   }
 });
+$('#close-experience').addEventListener('click', () => {
+  previewRequest++; clearTimeout(pendingPreview?.timer);
+  flushStateSave(); pendingPreview?.frame.remove(); activePreview?.frame.remove();
+  pendingPreview = null; activePreview = null; previewState = null;
+  $('#experience-panel').hidden = true; $('#chat-view').classList.remove('with-experience');
+});
 document.querySelectorAll('[data-view]').forEach(item => item.addEventListener('click', () => view(item.dataset.view)));
 $('#chat-form').addEventListener('submit', event => { event.preventDefault(); sendMessage($('#message').value).catch(showError); });
 $('#new-conversation').addEventListener('click', () => newConversation().catch(showError));
 $('#conversation-select').addEventListener('change', () => { current = $('#conversation-select').value; renderedConversation = ''; refreshConversation().catch(showError); });
 $('#cancel-turn').addEventListener('click', () => api(`/conversations/${current}/turns/${$('#cancel-turn').dataset.turnId}/cancel`, {}).then(refreshConversation).catch(showError));
-$('#connect-codex').addEventListener('click', () => api('/runtime/start', {}).then(status => { $('#connection-state').textContent = 'Codex ' + status.status; $('#scope-note').textContent = status.read_scope === 'skill_guided' ? 'Write scope: current work folder. This Codex version guides read scope through the skill; it does not enforce restricted reads.' : 'Read/write scopes restricted by Codex sandbox'; }).catch(showError));
 $('#refresh-inbox').addEventListener('click', () => { $('#inbox-status').textContent = 'Refreshing…'; api('/inbox/refresh', {}).then(loadCatalog).catch(showError); });
 $('#document-select').addEventListener('change', () => openDocument($('#document-select').value).catch(error => { if (selectedDocument) $('#document-select').value = selectedDocument.document_id; showError(error); }));
 $('#document-text').addEventListener('input', () => { documentDirty = true; $('#document-status').textContent = 'Unsaved draft · not yet shared'; });
@@ -251,4 +267,15 @@ async function scheduleRefresh() {
   } catch (error) { showError(error); }
   finally { polling = false; }
 }
-setInterval(() => { if (connected && (!changeStream || changeStream.readyState !== EventSource.OPEN)) scheduleRefresh(); }, 5000);
+async function refreshRuntime() {
+  const runtime = await api('/runtime');
+  const labels = { starting: 'Codex starting…', ready: 'Codex ready', not_started: 'Codex starting…', login_required: 'Codex login required', failed: 'Codex unavailable', disconnected: 'Codex disconnected' };
+  $('#connection-state').textContent = labels[runtime.status] || 'Codex ' + runtime.status;
+  $('#runtime-status').textContent = runtime.error || (runtime.status === 'starting' ? 'Starting Codex in the background. You can write your message while it connects.' : runtime.status === 'disconnected' ? 'Codex disconnected. The next message will attempt to reconnect.' : '');
+  if (runtime.read_scope === 'skill_guided') $('#scope-note').textContent = 'Writes are sandboxed to the current work folder. This Codex version guides read scope through the skill; restricted reads are not enforced.';
+}
+setInterval(() => {
+  if (!connected) return;
+  if (!changeStream || changeStream.readyState !== EventSource.OPEN) scheduleRefresh();
+  else refreshRuntime().catch(showError);
+}, 5000);

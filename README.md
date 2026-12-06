@@ -1,68 +1,116 @@
 # Pickles
 
-Pickles explores a simple hypothesis: personal reading and conversations can help
-an agent develop better taste and offer worthwhile surprises. The agent supplies
-reasoning and research; Pickles supplies captured material, continuity, feedback,
-and a place to explore an idea gradually.
+Pickles helps a general-purpose agent turn your saved reading and conversations
+into worthwhile questions, connections, and occasional aha moments. It keeps
+track of your interests, previous explorations, and feedback so the agent can
+explain why a suggestion matters and what would be new about exploring it.
 
-## Use it
+## How it works
 
-Load `extension/` unpacked in Chrome to capture webpages as Markdown or ChatGPT
-conversations as JSON. Annotate, copy, or send them to a private GitHub inbox.
-See the [extension guide](extension/README.md).
+There are two user activities: **capture material** and **explore it**.
 
-The local app now connects directly to Codex App Server. With Python 3.10+ and an
-authenticated `codex` installation, run from this directory:
+1. The Chrome extension captures a webpage or ChatGPT conversation, adds your
+   annotation, and sends it to your private `pickles-inbox` GitHub repository.
+   You can also just copy the extracted content.
+2. The local Pickles server pulls that repository into a local checkout.
+3. You chat with Pickles in a browser. The server starts Codex App Server, loads
+   the Pickles skill, and gives the agent access to the captured material and
+   prepared copies of your profile and notes.
+4. The agent explores with you. It can save useful updates and create an
+   interactive explanation when that helps. The server checks those saves before
+   making them part of your shared data.
+
+GitHub holds the captured source material. Your profile, notes, conversations,
+feedback, and generated experiences are stored locally, outside the skill.
+The backend does not push these working records into the inbox.
+
+## Run the local app
+
+Requirements: Python 3.10+ on Linux/macOS, Git, and an installed, authenticated
+`codex` command. The Python server uses the standard library. The browser
+interface needs no build or separate server.
+
+From the repository root:
 
 ```sh
 python3 -m backend
 ```
 
-In another terminal:
+Open the **login URL printed by that command**. It authenticates your browser to
+the local Pickles server so it can access your private records. The same startup
+command launches Codex App Server in the background; the page shows its status.
+No second command or **Connect Codex** action is required.
+
+One Python process serves both the browser interface and the API, and manages the
+Codex subprocess. `python3 -m backend` runs `backend/__main__.py`. Codex is required
+for agent work; if startup fails, the page reports the problem. Stop the app with
+Ctrl+C.
+
+The login link expires after two minutes and can be used once. If you need a
+fresh link while the server is already running, use this optional command in
+another terminal:
 
 ```sh
 python3 -m backend link
 ```
 
-Open the printed one-use URL. Explore provides natural-language chat, streamed
-replies, approval questions, cancellation, and published experiences. History
-collects structured propositions and explicit feedback; Profile edits the same
-documents the agent receives. Codex starts on demand and explicitly loads the
-Pickles skill. See the [backend guide](backend/README.md) for configuration,
-API operations, ownership, migration, and security limits.
+This only generates a new browser login link; it does not connect to Codex.
 
-## Structure
+- **Explore**: chat, receive replies and questions, approve requested operations,
+  stop a turn, and open generated experiences.
+- **History**: revisit saved propositions (questions or ideas to explore),
+  published experiences, and your explicit feedback.
+- **Profile**: read or edit the same profile and notes the agent receives.
 
-| Path | Responsibility |
+The existing installation already has its local data and inbox configured.
+For a fresh checkout, follow [backend setup](backend/README.md#configure-the-inbox).
+To install or configure ingestion, see the [extension guide](extension/README.md).
+
+## Where things live
+
+| Path | What it contains |
 | --- | --- |
-| `extension/` | Chrome ingestion, tests, and vendor tooling |
-| `backend/` | Shared documents, inbox refresh, scoped publication, Codex lifecycle |
-| `web/` | Backend-connected companion, shared visual patterns, authoring guide |
-| `skills/pickles/` | Portable instructions for dynamic exploration and feedback |
-| `local/` | Ignored personal documents, inbox, experiences, agent work, and backups |
-| `pickles.local.json` | Ignored host configuration |
-| `mobile/ios/` | Experimental Safari share Shortcut; real-device checks pending |
-| `docs/` | Current design and historical proposals |
+| `extension/` | Chrome extension source, tests, and extraction library |
+| `backend/` | Python server: data storage, Git refresh, and Codex connection |
+| `web/` | HTML, CSS, and JavaScript served by that same Python server |
+| `skills/pickles/` | Agent instructions for exploration, feedback, and safe saves |
+| `local/` | Gitignored personal data: inbox checkout, records, conversations, generated experiences, and backups |
+| `pickles.local.json` | Gitignored configuration for this machine |
+| `mobile/ios/` | Experimental WeChat/Safari capture Shortcut; device testing pending |
+| `docs/` | Product direction, API design, and historical proposals |
 
-Personal state no longer lives inside the skill. The existing Markdown records
-and linked experiences have been preserved; the previous web experiments are
-backed up rather than maintained as a second data store. The backend owns Git
-refresh and runtime setup. The skill focuses on judgment, useful propositions,
-provenance, feedback, and progressive exploration.
+`web/` separates browser code from server code; it is not another application to
+launch. Likewise, the skill contains instructions rather than a second data
+store. The backend owns the shared records used by both the page and the agent.
 
-## Status and limits
+## What works and what has been checked
 
-The design is implemented as a local first version, with synthetic store/runtime,
-HTTP, migration, Git sync, and live Codex checks. Browser rendering still needs a
-real-user trial. No autonomous discovery scheduler or remote deployment is added.
-Captures and local state remain unencrypted; private data is excluded from Git.
+The implementation includes real inbox pulling (`git pull --ff-only`), a direct
+Codex connection, shared profile editing, conversation storage, and checked saves
+of agent-produced records and experiences.
 
-Publication checks active turns and starting document versions. Codex writes are
-sandboxed to a turn's work folder. The installed Codex 0.173.0 schema does **not**
-support restricted reads: read scope is instructed by the skill, rather than
-strongly isolated. Use a trusted local agent; see the backend guide for details.
+Automated tests use temporary example files, a temporary Git repository, and a
+simulated Codex process. A separate live Codex test successfully read, edited,
+and saved a disposable profile. These tests did not pull the personal inbox or
+ask Codex to explore personal records. The user has confirmed that the local app
+communicates with Codex. The latest Markdown/SVG display and adaptive layout
+still need a real-browser check.
 
-## Development
+Records are stored locally and remain unencrypted. Requests and selected context
+are processed by your configured Codex service. The tested Codex 0.173.0 can
+restrict writes to an agent's work folder, but its read scope is guided by skill
+instructions rather than enforced isolation. See [access boundaries](backend/README.md#access-boundaries).
+
+## For developers
+
+Start with the component you are changing:
+
+- [Backend](backend/README.md): setup, request flow, storage, API, and tests.
+- [Web interface](web/README.md): browser source layout and experience previews.
+- [Agent skill](skills/README.md): agent responsibilities and publishing contract.
+- [Extension](extension/README.md#development): extraction, uploads, and tests.
+
+Run relevant checks from the repository root:
 
 ```sh
 python3 -m unittest discover -s backend/tests
@@ -73,11 +121,11 @@ npm --prefix extension run check
 npm --prefix extension test
 ```
 
-Python uses the standard library. HTTP checks require loopback socket permission;
-tests use synthetic inputs. The optional `python3 -m backend.smoke` makes a real
-model request against disposable synthetic data using the configured Codex account.
+Node.js 22.22.2 or a supported newer release (24.15+) runs the web DOM tests;
+the extension's checks require Node.js 22+. Node is not needed to serve
+the web interface. HTTP tests need permission to open local sockets.
 
-Read [NEXT_SESSION.md](NEXT_SESSION.md) to resume, [docs/design.md](docs/design.md)
-for the product direction, and [web/AUTHORING.md](web/AUTHORING.md) before generating
-an experience. Keep presented options few and grounded in why they matter; deepen
-the computation and interface only as the user's response clarifies what helps.
+Read [NEXT_SESSION.md](NEXT_SESSION.md) for the latest handoff and
+[docs/design.md](docs/design.md) for product direction. Notes about moving the
+older skill-local files are in the [backend guide](backend/README.md#existing-installation-data-move);
+that one-time move is not a setup requirement for a new installation.

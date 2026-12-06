@@ -1,6 +1,9 @@
 """Loopback integration tests. Run explicitly with socket permission."""
 import json
 import tempfile
+import signal
+import subprocess
+import sys
 import threading
 import unittest
 from pathlib import Path
@@ -37,6 +40,15 @@ class HTTPChecks(unittest.TestCase):
             with self.assertRaises(HTTPError) as error:self.request(path)
             self.assertEqual(error.exception.code,404);error.exception.close()
         with self.request('/',auth=False) as response:self.assertIn(b'Pickles',response.read())
+    def test_chat_rendering_modules_are_local_allowlisted_assets(self):
+        for path in ['/chat-renderer.js','/transcript.js','/vendor/marked.js','/vendor/dompurify.js']:
+            with self.request(path,auth=False) as response:
+                self.assertIn('javascript',response.headers['Content-Type'])
+                self.assertGreater(len(response.read()),100)
+        with self.request('/',auth=False) as response:
+            self.assertIn("img-src 'self' data:",response.headers['Content-Security-Policy'])
+        with self.assertRaises(HTTPError) as error:self.request('/node_modules/jsdom/package.json',auth=False)
+        self.assertEqual(error.exception.code,404);error.exception.close()
     def test_one_use_session_and_document_compare_and_swap(self):
         link=self.value('/api/v1/connection-link',{})['url']; ticket=link.split('#connect=')[1]
         with self.request('/api/v1/session',{'ticket':ticket},auth=False) as response:
@@ -73,3 +85,28 @@ class HTTPChecks(unittest.TestCase):
             self.assertIn("connect-src 'none'",response.headers['Content-Security-Policy'])
         with self.assertRaises(HTTPError) as error:self.request('/api/v1/workspace',auth=False,headers={'Authorization':'Bearer '+preview})
         self.assertEqual(error.exception.code,401);error.exception.close()
+    def test_cli_prints_a_usable_login_link_and_starts_codex_without_a_message(self):
+        root=Path(self.tmp.name)
+        executable=root/'synthetic-codex'
+        peer=Path(__file__).with_name('fake_codex.py').resolve()
+        executable.write_text('#!/usr/bin/env python3\nimport sys,runpy\nif "generate-json-schema" in sys.argv: sys.exit(1)\nrunpy.run_path('+repr(str(peer))+',run_name="__main__")\n')
+        executable.chmod(0o700)
+        config=root/'cli-config.json'
+        config.write_text(json.dumps({'port':0,'data_dir':str(root/'cli-data'),'codex_binary':str(executable)}))
+        process=subprocess.Popen([sys.executable,'-m','backend','--config',str(config)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        try:
+            address=process.stdout.readline().strip().removeprefix('Pickles: ')
+            link=process.stdout.readline().strip().removeprefix('Open to log in: ')
+            self.assertTrue(link.startswith(address+'/#connect='))
+            ticket=link.split('#connect=')[1]
+            with urlopen(Request(address+'/api/v1/session',data=json.dumps({'ticket':ticket}).encode(),headers={'Content-Type':'application/json'}),timeout=5) as response:
+                cookie=response.headers['Set-Cookie'].split(';')[0]
+            def read(path):
+                with urlopen(Request(address+'/api/v1/'+path,headers={'Cookie':cookie}),timeout=5) as response:return json.load(response)
+            wait_for(self,lambda:read('runtime')['status']=='ready')
+            self.assertEqual(read('conversations'),[])
+        finally:
+            process.send_signal(signal.SIGINT)
+            try: process.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill(); process.communicate(); self.fail('CLI did not stop its runtime cleanly')

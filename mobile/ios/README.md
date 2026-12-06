@@ -3,7 +3,9 @@
 This experimental Safari share Shortcut extracts the loaded WeChat article as
 plain text in Markdown, asks for an optional annotation, previews it, and offers
 **Copy to clipboard**, **Send to GitHub**, or **Cancel**. Uploads use the existing
-`captures/YYYY/MM/<uuid>.md` inbox layout. No backend or iPhone app is required.
+`captures/YYYY/MM/<uuid>.md` inbox layout. Capture runs through Apple's Shortcuts
+app and sends directly to GitHub; the local Pickles server can be stopped while
+capturing. To explore captures later, use the [local app](../../README.md#run-the-local-app).
 
 ## Install using a Mac
 
@@ -45,7 +47,8 @@ its editor Details: **Show in Share Sheet**, receiving **Safari web pages**.
 
 Try **Copy** first and paste into Notes to inspect Chinese text, title, source
 URL, and annotation. Then try **Send**, verify the new `.md` in the private inbox,
-and confirm that the Pickles skill can read it after pulling.
+then use **Refresh inbox** in the local app. The backend pulls the new capture so
+the agent can read it during exploration.
 
 This version supports `mp.weixin.qq.com` article text only. It does not preserve
 images, embedded media, link targets, or rich formatting. It uses the loaded

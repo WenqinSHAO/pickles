@@ -46,6 +46,15 @@ The extractor uses authenticated website requests, requiring your ChatGPT login 
 
 Each send creates a new file under `captures/YYYY/MM/<uuid>.md` for articles, or `<uuid>.json` for ChatGPT and URL-only captures. Older JSON captures remain valid. No Obsidian integration is required or implemented.
 
+## Use captures in the local app
+
+The extension sends directly to GitHub; the local Pickles server does not need to
+be running during capture. To explore those captures, start the
+[local app](../README.md#run-the-local-app). Its backend pulls a checkout of the
+same inbox repository before an agent turn when refresh is due, or when you click
+**Refresh inbox**. Host Git authentication is configured separately from the token
+saved in Chrome; see [inbox setup](../backend/README.md#configure-the-inbox).
+
 ## Storage and permissions
 
 - Captures, annotations, and pending snapshots are **unencrypted**. GitHub files remain in its history. Use a private repository for personal material.

@@ -140,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
                 target = contained(self.app.store.root / "experiences", relative)
                 if target.is_dir(): target = target / "index.html"
                 return self.asset(target, preview=True)
-            allowed = {"/": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/shared/theme.css": "shared/theme.css", "/shared/experience.css": "shared/experience.css", "/shared/experience.js": "shared/experience.js"}
+            allowed = {"/": "index.html", "/app.js": "app.js", "/styles.css": "styles.css", "/chat-renderer.js": "chat-renderer.js", "/transcript.js": "transcript.js", "/vendor/marked.js": "vendor/marked.js", "/vendor/dompurify.js": "vendor/dompurify.js", "/shared/theme.css": "shared/theme.css", "/shared/experience.css": "shared/experience.css", "/shared/experience.js": "shared/experience.js"}
             if path not in allowed: raise Problem("not_found", "Asset not found.", 404)
             self.asset(REPO / "web" / allowed[path])
         except Problem as error: self.send({"error": {"code": error.code, "message": str(error)}}, error.status)
