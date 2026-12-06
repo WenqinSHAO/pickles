@@ -1,6 +1,6 @@
 # Pickles: Current Design
 
-Updated 2026-12-05. This is the current product direction. The [historical briefs and architecture review](archive/) preserve earlier exploration; they are not implementation requirements. See [NEXT_SESSION.md](../NEXT_SESSION.md) for the practical checkpoint.
+Updated 2026-12-06. This is the current product direction. The [historical briefs and architecture review](archive/) preserve earlier exploration; they are not implementation requirements. See [NEXT_SESSION.md](../NEXT_SESSION.md) for the practical checkpoint.
 
 ## Purpose and distinctive value
 
@@ -10,7 +10,7 @@ Recursive refinement of taste is the central product hypothesis. Successful capt
 
 ChatGPT's “See what Work can do” is a competitive reference for presenting invitations to start a session. The creator likes the form but reports that suggestions often miss intention or repeat completed work without explaining the delta. Pickles should earn attention by understanding intention, preserving continuity, and offering a reason to return.
 
-## Two modules
+## Ingestion and agent interaction
 
 ### Chrome extension: ingestion
 
@@ -35,13 +35,13 @@ division between ingestion and agent interaction.
 
 ### Agent skill: user interaction
 
-The portable skill runs within a general agent harness. It reads gitignored local configuration, refreshes an inbox checkout with `git pull --ff-only`, and uses a persistent profile as an entry point.
+The portable skill runs in a backend-prepared general agent session, initially Codex App Server. The backend owns configuration, inbox refresh, and saved data outside the skill. Each turn receives a prepared profile, notes, source paths, and its own writable work folder.
 
 Seed interests or preferences are optional on first use and can be supplied later. The profile distinguishes explicit statements from working interpretations, records meaningful feedback and prior explorations, and remembers which inbox commit has been reviewed. Pulling data alone does not advance that checkpoint.
 
 Discovery, search, abstraction, research, idea development, debate, and selection are left to the host agent. The skill gives minimal outcome-oriented hints rather than enforcing a sequence, number of stages, ontology, or ranking system. It can be explicitly invoked or considered by a compatible host when relevant, without redirecting the user's main task.
 
-The skill also supports occasional optional aha ratings, learning from the exchange, and preparing self-contained context for a fresh session. Its profile updates are local; publishing, scheduling, and broader ingestion require separate user direction.
+The skill also supports occasional optional aha ratings, learning from the exchange, and preparing self-contained context for a fresh session. It publishes selected prepared document edits through version checks; scheduling and broader ingestion remain separate decisions.
 
 ## Taste and computation
 
@@ -51,8 +51,8 @@ The local [companion page](../web/README.md) adds an interaction surface to the
 agent-facing workflow. Its shared frame keeps navigation, visual identity,
 preparation feedback, reflection, and context handoff consistent. The agent can
 create or revise ordinary HTML/CSS/JavaScript experiences inside that frame;
-there is no direct browser-to-harness connection yet. Requests are copied into
-the existing agent session, and the agent can publish revised files locally.
+the backend connects natural-language web chat to Codex App Server, explicitly
+loads the skill, and relays replies, native questions, approvals, and cancellation.
 
 Three runnable patterns provide starting points: changing assumptions, comparing
 alternatives, and inspecting evidence. They are reusable examples rather than a
@@ -60,12 +60,11 @@ fixed UI vocabulary. [Authoring guidelines](../web/AUTHORING.md) ask for meaning
 agency, legible consequences, exposed assumptions/evidence, and room to reject
 the framing. New patterns should follow demonstrated usefulness.
 
-Experiences run in sandboxed previews. The host retains controls and optional
-reflections in browser-local storage, separately from presentation and the skill
-profile. Preparation reports reflect actual file-based updates; a labelled demo
-can preview transitions. Completed revisions are offered without interrupting
-the current exploration and replace it only after a restore/ready handshake.
-These mechanics do not establish that an experience produced understanding.
+Experiences run in sandboxed previews with scoped asset grants and no backend
+API credential. Controls persist through the shared backend as working state;
+they are not evidence of insight. The host keeps the current experience while
+a replacement restores state and becomes ready. Actual runtime progress is
+separate from any animation; the UI exposes queued/working/awaiting-user states.
 
 User feedback from an initial proposition trial favors gradual computation and
 revelation. Ground a few candidate questions in why they matter before investing
@@ -77,25 +76,21 @@ form; acknowledgment is distinct from insight. This guides the skill and authori
 instructions without imposing a fixed pipeline or repeated confirmation gates.
 The companion does not yet enforce a staged selection workflow in its interface.
 
-The shared navigation now includes Explore, History, and Profile; the pattern
-catalogue is a supporting tool. History retains stable proposition IDs, revision
-references, optional explicit ratings, decisions, observations, and revision
-requests. A question can be saved before an interactive experience exists.
-Controls remain working state, not inferred endorsement or an interaction log.
+The shared navigation includes Explore, History, and Profile. History displays
+structured proposition records, explicit optional ratings/comments, and published
+experiences. Earlier narrative explorations remain in the preserved Markdown
+rather than being converted into invented events or ratings. A proposition can
+exist before a custom experience does.
 
-Profile distinguishes user statements from agent inferences and their evidence.
-Inferences can be accepted, dismissed, or corrected without erasing provenance.
-For now this is an explicitly labelled browser draft; the skill's Markdown profile
-is neither silently loaded nor overwritten. Copy/export and additive inference
-snapshot import support deliberate reconciliation. Profile edits do not invoke
-an agent. Stable data/versioning and repository boundaries are documented in
-[web/DATA.md](../web/DATA.md); backend authority and synchronization remain future
-decisions, separate from the generated experience contract.
+Profile edits the same registered documents the agent receives, with version
+checks and retained drafts on conflict. User statements and agent inferences
+remain distinguishable in those documents; the editor does not infer a new
+structured ontology. A profile save does not itself start an agent turn.
 
-The initial examples and automated checks use synthetic material. Real-browser
-validation and a trial with a real proposition remain pending. A harness bridge,
-cross-device state, background execution, and automatic profile updates are
-deferred. This keeps the division between ingestion and user-facing exploration.
+The [backend guide](../backend/README.md) records implemented storage, API, runtime,
+and access boundaries. Synthetic checks and live synthetic Codex turns exercise
+the integration. Real-browser validation and a useful real proposition trial
+remain necessary. Cross-device serving and autonomous scheduling are deferred.
 
 ### Role of computation
 
@@ -118,14 +113,14 @@ Maintain concise, revisable observations with supporting context. Avoid turning 
 
 ## Representation and reuse
 
-The next proposed architecture is a [shared file workspace and exchange
-API](shared-workspace-api.md), grounded in the richer skill-local records.
-It preserves narrative Markdown and defines functional exchanges, document
-versions, safe saves, and resumable change notifications. Agents can read local
-documents and edit prepared work folders; publication checks their starting
-versions. The web and skill would use one local service; SQL storage is not selected. Experimental
-web state can be retired, while published artifacts referenced by the skill
-should be retained. This is a design plan, not implemented automatic sync.
+The [shared workspace and exchange API design](shared-workspace-api.md) now has
+a first implementation, grounded in the richer former skill-local records.
+Narrative Markdown is preserved. The backend keeps versioned JSON state and
+readable document files, checked saves, and resumable change notifications.
+Agents edit prepared work folders; publication checks server-owned starting
+versions and active-turn scope. No SQL database was introduced. Disposable web
+state was retired with backups, and linked published experiences were preserved.
+See the [implementation guide](../backend/README.md) for actual endpoints and limits.
 
 The chosen first integration uses Codex App Server over stdio. The Pickles backend
 owns runtime startup, conversation/thread mapping, explicit skill loading,
@@ -136,9 +131,9 @@ the proposed listener/cron/claim-based bridge for ordinary user conversations.
 
 The backend fetches and reports what is available; the agent decides what matters
 and what was actually reviewed. Fetched-inbox and reviewed-inbox checkpoints stay
-distinct. The target skill concentrates on research, propositions, interpretation,
-gradual interaction design, feedback, and meaningful continuity. Its current
-standalone Git behavior is unchanged until the backend integration is implemented.
+distinct. The skill concentrates on research, propositions, interpretation,
+gradual interaction design, feedback, and meaningful continuity. Its former
+standalone Git/bootstrap behavior has been removed; personal state is outside it.
 Profile saves and fetched captures do not by themselves launch model turns.
 
 Start with formats the host can navigate: captured Markdown/JSON, a Markdown profile, source references, and a reviewed-inbox checkpoint. Keep sources, user annotations, agent interpretations, and interaction outcomes distinguishable. Preserve uncertainty and corrections.
@@ -150,11 +145,12 @@ Earlier Shiye, Tilusion, and Jian Lai experiments motivate this caution: source 
 ## Current boundaries
 
 - Captures, pending snapshots, and the browser's locally saved token are unencrypted. The current prototype does not implement the earlier encrypted-archive proposal.
-- The extension uses a repository-limited token; the skill uses normal Git authentication. Credentials are not shared between the modules automatically.
-- Source captures live in a separate private inbox. Local skill configuration, profile, checkout, and related personal artifacts are gitignored here.
+- The extension uses a repository-limited token; the backend uses host Git authentication. Credentials are not shared between the modules automatically.
+- Source captures live in a separate private inbox. Local backend configuration, profile, checkout, agent work, and related personal artifacts are gitignored here.
 - Profile synchronization across devices and automatic writeback to the inbox are deferred.
 - Main-content extraction is heuristic. ChatGPT extraction depends on undocumented website endpoints and exports text rather than a complete archive of attachments or rendered artifacts.
 - There is no unattended background execution, scheduling service, or automatic fresh-session launcher.
+- Codex writes are scoped to the current work folder; publication also checks versions and active-turn ownership. The installed Codex schema lacks restricted-read support, so reads remain skill-guided. This is a trusted local app, not hostile-agent isolation.
 
 ## Evidence so far
 

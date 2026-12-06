@@ -1,0 +1,7 @@
+{
+  "id": "comparison",
+  "title": "When does keeping something beat making it again?",
+  "pattern": "Compare alternatives",
+  "description": "Two synthetic strategies: keep a reusable result, or pay to regenerate it. Change the reuse rate and inspect the tradeoff.",
+  "revision": "Starter · expected cost comparison"
+}

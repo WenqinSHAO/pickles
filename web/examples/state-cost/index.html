@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Restoration or recomputation</title><link rel="stylesheet" href="/shared/theme.css"><link rel="stylesheet" href="/shared/experience.css"><script src="/shared/experience.js" defer></script><script src="model.js" defer></script><script src="experience.js" defer></script></head>
+<body><main class="experiment">
+  <section class="result-panel" aria-label="Model result">
+    <span class="model-label">Time added after the tool returns · lower is better</span>
+    <h2 id="verdict">Compare the two paths.</h2>
+    <div class="meter-row"><span>Restore state</span><div class="meter" aria-hidden="true"><span id="restore-bar"></span></div><strong id="restore-time"></strong></div>
+    <div class="meter-row orange"><span>Recompute</span><div class="meter" aria-hidden="true"><span id="compute-bar"></span></div><strong id="compute-time"></strong></div>
+    <p id="explanation"></p>
+  </section>
+  <div class="controls">
+    <div><label class="control-label" for="state">Saved state <output id="state-value" for="state"></output></label><input id="state" type="range" min="0.5" max="16" step="0.5" value="4"><div class="range-ends"><span>0.5 GB</span><span>16 GB</span></div></div>
+    <div><label class="control-label" for="bandwidth">Available bandwidth <output id="bandwidth-value" for="bandwidth"></output></label><input id="bandwidth" type="range" min="1" max="100" step="1" value="10"><div class="range-ends"><span>1 Gbit/s</span><span>100 Gbit/s</span></div></div>
+    <div><label class="control-label" for="compute">Recompute duration <output id="compute-value" for="compute"></output></label><input id="compute" type="range" min="0.1" max="10" step="0.1" value="2.4"><div class="range-ends"><span>0.1 s</span><span>10 s</span></div></div>
+    <div><label class="control-label" for="wait">Available waiting window <output id="wait-value" for="wait"></output></label><input id="wait" type="range" min="0" max="10" step="0.1" value="0"><div class="range-ends"><span>No overlap</span><span>10 s</span></div></div>
+  </div>
+  <p class="insight" id="boundary"></p>
+  <button class="button" id="reset">Reset assumptions</button>
+  <details class="assumptions"><summary>Assumptions, equations, and limits</summary>
+    <p>This is an illustrative latency model, not benchmark data. It asks about the extra delay <em>after</em> a tool returns. The tool wait itself is common to both paths.</p>
+    <ul><li>Transfer time: <code>8 × state_GB / bandwidth_Gbit_per_second</code>. Units are decimal GB and Gbit/s.</li><li>Restore delay: <code>max(0, transfer_time − waiting_window)</code>.</li><li>Recompute delay: the supplied recompute duration. Assume recomputation must wait for the tool result.</li><li>Assume saved state is known, available, and useful before the tool returns; transfer can start immediately and fully overlap with waiting.</li><li>Ignore storage reads, deserialization, latency, contention, compression, and resource interference. Each could change the result.</li></ul>
+    <p>The inputs are synthetic. A boundary follows from these assumptions; it does not validate them. In particular, can your workload actually prefetch the right state early enough? Use “Ask for a different take” outside this experiment to challenge that premise.</p>
+  </details>
+</main></body></html>

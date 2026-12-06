@@ -1,0 +1,9 @@
+{
+  "name": "pickles-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check app.js && node --check shared/experience.js",
+    "test": "node --test tests/*.test.js"
+  }
+}

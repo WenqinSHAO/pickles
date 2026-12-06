@@ -12,3 +12,6 @@ captures/
 /mobile/ios/.venv/
 /mobile/ios/build/
 __pycache__/
+/web/local/
+/local/
+/pickles.local.json

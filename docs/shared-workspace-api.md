@@ -1,6 +1,11 @@
 # How the web app, shared data, and agent work together
 
-**Codex-first proposal · revised 2026-12-06 · not implemented.**
+**Codex-first design · revised 2026-12-06.**
+
+A first implementation now exists. See [backend/README.md](../backend/README.md)
+for actual commands, endpoints, storage, and runtime limits. The detailed examples
+below describe the design contract; illustrative CLI commands are not an installed
+CLI. In particular, older Codex binaries cannot enforce the proposed read restrictions.
 
 Pickles has one shared personal data folder and a backend that runs the web app
 and manages a Codex agent. The backend starts Codex App Server, supplies the

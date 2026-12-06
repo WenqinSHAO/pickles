@@ -1,0 +1,75 @@
+"""Loopback integration tests. Run explicitly with socket permission."""
+import json
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from backend.server import App, make_server
+from test_runtime import fake_factory, wait_for, InboxStub
+
+class HTTPChecks(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        config={'data_dir':str(Path(self.tmp.name)/'data'),'inbox_path':str(Path(self.tmp.name)/'inbox'),'port':0,'codex_binary':'unused','sync_max_age_seconds':300}
+        self.app=App(config,rpc_factory=fake_factory)
+        self.app.inbox=InboxStub(); self.app.runtime.inbox=self.app.inbox
+        self.server=make_server(self.app); self.url=f'http://127.0.0.1:{self.server.server_port}'
+        self.thread=threading.Thread(target=self.server.serve_forever,daemon=True); self.thread.start()
+    def tearDown(self):
+        self.server.shutdown(); self.server.server_close(); self.app.close(); self.thread.join(); self.tmp.cleanup()
+    def request(self,path,body=None,auth=True,headers=None,method=None):
+        headers=dict(headers or {})
+        if auth: headers['Authorization']='Bearer '+self.app.token
+        if body is not None: headers['Content-Type']='application/json'
+        return urlopen(Request(self.url+path,data=None if body is None else json.dumps(body).encode(),headers=headers,method=method),timeout=5)
+    def value(self,*args,**kwargs):
+        with self.request(*args,**kwargs) as response:return json.load(response)
+    def test_authentication_origin_host_and_no_incidental_file_access(self):
+        for path in ['/api/v1/workspace','/experiences/unknown/index.html']:
+            with self.assertRaises(HTTPError) as error:self.request(path,auth=False)
+            self.assertEqual(error.exception.code,401);error.exception.close()
+        for headers in [{'Origin':'null'},{'Origin':'https://example.com'},{'Host':'evil.example'}]:
+            with self.assertRaises(HTTPError) as error:self.request('/api/v1/workspace',headers=headers)
+            self.assertEqual(error.exception.code,403);error.exception.close()
+        for path in ['/.server/client-token','/../skills/pickles/local/profile.md','/backend/server.py']:
+            with self.assertRaises(HTTPError) as error:self.request(path)
+            self.assertEqual(error.exception.code,404);error.exception.close()
+        with self.request('/',auth=False) as response:self.assertIn(b'Pickles',response.read())
+    def test_one_use_session_and_document_compare_and_swap(self):
+        link=self.value('/api/v1/connection-link',{})['url']; ticket=link.split('#connect=')[1]
+        with self.request('/api/v1/session',{'ticket':ticket},auth=False) as response:
+            cookie=response.headers['Set-Cookie'].split(';')[0]
+            self.assertIn('HttpOnly',response.headers['Set-Cookie'])
+        workspace=self.value('/api/v1/workspace',auth=False,headers={'Cookie':cookie})
+        self.assertIn('workspace_id',workspace)
+        with self.assertRaises(HTTPError) as error:self.request('/api/v1/session',{'ticket':ticket},auth=False)
+        self.assertEqual(error.exception.code,401);error.exception.close()
+        original=self.value('/api/v1/documents/profile')
+        body={'save_id':'edit','based_on_version':original['document_version'],'text':'User correction'}
+        self.assertEqual(self.value('/api/v1/documents/profile',body,method='PUT')['text'],'User correction')
+        self.assertEqual(self.value('/api/v1/documents/profile',body,method='PUT')['document_version'],2)
+        with self.assertRaises(HTTPError) as error:self.request('/api/v1/documents/profile',{**body,'save_id':'stale'},method='PUT')
+        self.assertEqual(error.exception.code,412);error.exception.close()
+    def test_end_to_end_message_and_durable_change_stream(self):
+        cid=self.value('/api/v1/conversations',{})['conversation_id']
+        receipt=self.value('/api/v1/conversations/'+cid+'/messages',{'message_id':'hello','text':'Hello'})
+        wait_for(self,lambda:self.value('/api/v1/conversations/'+cid)['turns'][-1]['status']=='completed')
+        self.assertEqual(len(self.value('/api/v1/conversations/'+cid)['messages']),2)
+        token=self.value('/api/v1/workspace')['change_token']
+        stream=self.request('/api/v1/events?after='+token)
+        try:
+            self.value('/api/v1/documents/new-note',{'save_id':'note','based_on_version':None,'text':'New note'},method='PUT')
+            self.assertTrue(stream.readline().decode().startswith('id: '))
+            self.assertIn('document_saved',stream.readline().decode())
+        finally:stream.close()
+    def test_preview_grant_does_not_authorize_api(self):
+        version='synthetic'; folder=self.app.store.root/'experiences'/version;folder.mkdir(parents=True)
+        (folder/'index.html').write_text('<h1>Example</h1>')
+        preview=self.value('/api/v1/experiences/'+version+'/preview',{})['url']
+        with self.request(preview,auth=False,headers={'Origin':'null'}) as response:
+            self.assertIn("sandbox allow-scripts",response.headers['Content-Security-Policy'])
+            self.assertIn("connect-src 'none'",response.headers['Content-Security-Policy'])
+        with self.assertRaises(HTTPError) as error:self.request('/api/v1/workspace',auth=False,headers={'Authorization':'Bearer '+preview})
+        self.assertEqual(error.exception.code,401);error.exception.close()

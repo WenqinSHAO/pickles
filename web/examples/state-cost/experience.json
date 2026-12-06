@@ -1,0 +1,7 @@
+{
+  "id": "state-cost",
+  "title": "Can a slower network still win?",
+  "pattern": "Change assumptions",
+  "description": "Restoring state saves computation. But what if the transfer can happen while an agent is waiting for a tool?",
+  "revision": "Starter · state, bandwidth, and overlap"
+}
