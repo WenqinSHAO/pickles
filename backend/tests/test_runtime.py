@@ -1,4 +1,5 @@
 import sys
+import json
 import tempfile
 import threading
 import time
@@ -24,6 +25,14 @@ def wait_for(test, condition, timeout=5):
     test.fail('Timed out waiting for observable backend behavior')
 
 class RuntimeTests(unittest.TestCase):
+    def test_client_conversation_id_cannot_redirect_a_message_retry(self):
+        other=self.runtime.create_conversation()['conversation_id']
+        body={'message_id':'same-id','text':'Question','conversation_id':'client-value'}
+        first=self.runtime.submit(self.cid,body)
+        self.assertEqual(self.runtime.submit(self.cid,body),first)
+        with self.assertRaises(Problem) as error:self.runtime.submit(other,body)
+        self.assertEqual(error.exception.code,'duplicate_save_id')
+        self.assertEqual(self.runtime.conversation(other)['messages'],[])
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); self.store=Store(Path(self.tmp.name)/'data')
         self.config={'port':4173,'codex_binary':'unused','inbox_path':str(Path(self.tmp.name)/'inbox')}
@@ -101,3 +110,62 @@ class RuntimeTests(unittest.TestCase):
         self.runtime=Runtime(self.store,self.config,InboxStub(),rpc_factory=fake_factory)
         self.assertEqual(self.runtime.conversation(self.cid)['turns'][-1]['status'],'outcome_unknown')
         self.assertEqual(self.runtime.status['status'],'not_started')
+    def test_history_resumes_the_original_thread_after_another_conversation(self):
+        def finish(cid, message, text):
+            self.runtime.submit(cid, {'message_id': message, 'text': text})
+            wait_for(self, lambda: self.runtime.conversation(cid)['turns'][-1]['status']=='completed')
+        self.store.put('profile', {'save_id':'profile','based_on_version':None,'text':'Lasting interests'})
+        finish(self.cid, 'first', 'A question worth continuing')
+        thread = self.runtime.conversation(self.cid)['codex_thread_id']
+        other = self.runtime.create_conversation()['conversation_id']
+        finish(other, 'second', 'A different experiment')
+        self.assertNotEqual(thread, self.runtime.conversation(other)['codex_thread_id'])
+        finish(self.cid, 'third', 'Continue our first question')
+        item = self.runtime.conversation(self.cid)
+        self.assertEqual(item['codex_thread_id'], thread)
+        self.assertIn('Turns: 2', item['messages'][-1]['text'])
+        history = self.runtime.list_conversations()
+        self.assertEqual(history[0]['conversation_id'], self.cid)
+        self.assertEqual(history[0]['title'], 'A question worth continuing')
+        self.assertNotIn('messages', history[0])
+        self.assertEqual(self.store.document('profile')['text'], 'Lasting interests')
+    def test_feedback_belongs_to_a_conversation_and_does_not_start_a_model_turn(self):
+        self.store.put('proposition-example', {'save_id':'idea','based_on_version':None,'content_type':'application/json','text':json.dumps({'proposition_id':'example','title':'Example','summary':'A thought','why_it_matters':'Reason'})})
+        self.store.update(lambda state:state['conversations'][self.cid].update(proposition_ids=['proposition-example']))
+        other = self.runtime.create_conversation()['conversation_id']
+        body = {'save_id':'feedback','based_on_version':None,'proposition_id':'example','aha_rating':4,'comment':'A useful distinction'}
+        with self.assertRaises(Problem): self.runtime.save_feedback(other, body)
+        receipt = self.runtime.save_feedback(self.cid, body)
+        self.assertEqual(self.runtime.save_feedback(self.cid, body), receipt)
+        item = self.runtime.conversation(self.cid)
+        self.assertEqual(len(item['messages']), 1)
+        self.assertEqual(item['messages'][0]['kind'], 'feedback')
+        self.assertEqual(item['propositions'][0]['feedback']['aha_rating'],4)
+        self.assertEqual(item['turns'],[])
+        self.assertIsNone(self.runtime.rpc)
+        self.store.update(lambda state:state['conversations'][other].update(proposition_ids=['proposition-example']))
+        with self.assertRaises(Problem) as error:self.runtime.save_feedback(other,{**body,'conversation_id':self.cid})
+        self.assertEqual(error.exception.code,'duplicate_save_id')
+        self.assertEqual(self.runtime.conversation(other)['messages'],[])
+        with self.assertRaises(Problem): self.runtime.save_feedback(self.cid,{**body,'save_id':'stale','comment':'A stale overwrite'})
+        self.assertEqual(len(self.runtime.conversation(self.cid)['messages']),1)
+    def test_selected_experience_is_checked_and_passed_to_the_resumed_agent(self):
+        self.store.update(lambda state:state['conversations'][self.cid]['artifacts'].append({'experience_id':'example','title':'Example'}))
+        source=self.store.root/'experiences/example'; source.mkdir(parents=True)
+        (source/'index.html').write_text('<h1>Original experiment</h1>')
+        with self.assertRaises(Problem): self.runtime.submit(self.cid,{'message_id':'invalid','text':'Question','experience_id':'another'})
+        receipt=self.runtime.submit(self.cid,{'message_id':'valid','text':'What if this assumption changes?','experience_id':'example'})
+        wait_for(self,lambda:self.runtime.conversation(self.cid)['turns'][-1]['status']=='completed')
+        work=next(item for item in self.store.snapshot()['works'].values() if item['turn_id']==receipt['turn_id'])
+        context=json.loads((self.store.root/'agent-work'/work['work_id']/'backend-context.json').read_text())
+        self.assertEqual(context['active_experience']['experience_id'],'example')
+        self.assertEqual(context['conversation_id'],self.cid)
+        self.assertEqual(context['reference_experience']['source_folder'],'reference-experience/')
+        prepared=self.store.root/'agent-work'/work['work_id']/'reference-experience/index.html'
+        self.assertEqual(prepared.read_text(),'<h1>Original experiment</h1>')
+        prepared.write_text('<h1>A working revision</h1>')
+        self.assertEqual((source/'index.html').read_text(),'<h1>Original experiment</h1>')
+    def test_unassociated_legacy_records_do_not_become_fake_conversations(self):
+        self.store.put('proposition-legacy', {'save_id':'old','based_on_version':None,'content_type':'application/json','text':json.dumps({'proposition_id':'legacy','title':'Historical note'})})
+        self.assertEqual(len(self.runtime.list_conversations()),1)
+        self.assertEqual(self.runtime.conversation(self.cid)['propositions'],[])

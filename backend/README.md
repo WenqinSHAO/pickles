@@ -121,6 +121,29 @@ the fetched Git commit; the profile's reviewed checkpoint advances only when the
 agent actually reviews the corresponding material. Saving profile information or
 feedback does not itself start an agent turn. Background research is not scheduled.
 
+### Conversation continuity
+
+History lists actual agent conversations, ordered by recent activity, with a
+title taken from the first user message. Selecting one reads its existing
+transcript; sending the next message resumes the saved Codex thread ID. Opening
+History does not start another model turn or clear shared profile/inbox data.
+
+Publications record their real conversation and turn. Structured ideas and
+experiences appear within that conversation; legacy records without such a link
+are preserved as documents instead of being assigned an invented conversation.
+Feedback saves update the versioned record and append an explicit user-feedback
+entry to the conversation atomically. They do not automatically invoke Codex;
+the next turn receives the recent feedback and current records.
+
+When a message refers to the displayed experience, the client includes its
+`experience_id`. The backend validates membership and supplies its record and
+working-state document name in `backend-context.json`. The ordinary chat and the
+interactive view therefore continue the same agent conversation.
+The turn's work folder also receives a copy of the selected (or latest) published
+experience under `reference-experience/`, when its source is available. The agent
+can inspect and revise that copy without reading another turn's work folder or
+modifying a published version. New versions still go through checked publication.
+
 ## Where personal data is stored
 
 All paths below are under `data_dir` (root `local/` by default), outside the skill:
@@ -202,13 +225,18 @@ this table lists the implemented operations.
 | Read/save shared records | `GET /workspace`, `GET /documents/{id}[?version=N]`, `PUT /documents/{id}` |
 | Follow saved changes | `GET /changes?after=TOKEN&wait_seconds=N`, `GET /events?after=TOKEN` |
 | Conversations | `GET` or `POST /conversations`, `GET /conversations/{id}` |
+| Explicit idea feedback | `POST /conversations/{id}/feedback` |
 | Agent interaction | `POST /conversations/{id}/messages`, `POST /conversations/{id}/turns/{turn}/cancel`, `POST /conversations/{id}/approvals/{approval}` |
 | Codex and inbox status | `GET /runtime`, `POST /runtime/start`, `GET /inbox/status`, `POST /inbox/refresh` |
 | Accept agent output | `POST /agent-work/{work_id}/publish` |
 | Open an experience | `POST /experiences/{id}/preview` |
 
 Document saves supply `save_id`, `based_on_version`, `content_type`, and `text`.
-Chat submissions supply `message_id` and `text`. Retrying the same ID with the
+Chat submissions supply `message_id`, `text`, and optionally `experience_id`.
+`GET /conversations` returns title, preview, activity time, status, and counts;
+`GET /conversations/{id}` includes messages, linked ideas/feedback, and experiences.
+Feedback supplies `save_id`, `based_on_version`, `proposition_id`, optional
+`aha_rating` (1–5 or null), and `comment`. Retrying the same ID with the
 same content returns the original receipt; reusing it for different content is
 rejected. The agent helper's contract is in
 [publishing.md](../skills/pickles/references/publishing.md).
@@ -247,8 +275,10 @@ python3 -m backend.smoke
 
 It uses the configured Codex account with a disposable profile, verifies reading,
 editing, publication, and reply completion, and may consume model usage. It does
-not import the personal inbox. This live check passed during implementation;
-actual browser rendering and an end-to-end personal-data trial remain unchecked.
+not import the personal inbox. This live check passed during implementation, and
+the user has confirmed the current workspace is functional. Detailed browser
+appearance, responsive behavior, and personal-inbox research quality are not
+established by these automated checks.
 
 ### Existing installation data move
 

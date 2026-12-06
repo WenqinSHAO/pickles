@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check app.js && node --check chat-renderer.js && node --check transcript.js && node --check shared/experience.js",
+    "check": "node --check app.js && node --check chat-renderer.js && node --check transcript.js && node --check history.js && node --check experience-workspace.js && node --check conversation-notes.js && node --check reading-position.js && node --check shared/experience.js",
     "vendor": "node scripts/vendor.mjs",
     "test": "node --test tests/*.test.js"
   },

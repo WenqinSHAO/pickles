@@ -21,7 +21,8 @@ class CodexRPC:
         self.closed = False
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
-        threading.Thread(target=self._stderr, daemon=True).start()
+        self.stderr_reader = threading.Thread(target=self._stderr, daemon=True)
+        self.stderr_reader.start()
 
     def _stderr(self):
         # Drain to avoid pipe deadlock. Raw diagnostics may contain private paths;
@@ -81,3 +82,7 @@ class CodexRPC:
             except subprocess.TimeoutExpired:
                 self.process.kill(); self.process.wait()
         self.reader.join(timeout=2)
+        self.stderr_reader.join(timeout=2)
+        self.process.stdin.close()
+        if not self.reader.is_alive(): self.process.stdout.close()
+        if not self.stderr_reader.is_alive(): self.process.stderr.close()

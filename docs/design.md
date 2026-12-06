@@ -76,11 +76,20 @@ form; acknowledgment is distinct from insight. This guides the skill and authori
 instructions without imposing a fixed pipeline or repeated confirmation gates.
 The companion does not yet enforce a staged selection workflow in its interface.
 
-The shared navigation includes Explore, History, and Profile. History displays
-structured proposition records, explicit optional ratings/comments, and published
-experiences. Earlier narrative explorations remain in the preserved Markdown
-rather than being converted into invented events or ratings. A proposition can
-exist before a custom experience does.
+The primary History item is a resumable agent conversation, whether it contains
+an exchange, an aha proposition, an experiment, or several of these. A collapsible
+sidebar replaces the separate conversation navigator and proposition library.
+Selecting an item restores its messages and experiences; the next message resumes
+its agent thread. Older unassociated records remain preserved documents and are
+not given fabricated conversational history.
+
+The compact header and shared input stay in place. Chat fills the workspace until
+a ready experience automatically opens alongside it, with adjustable widths and
+an animation that respects reduced-motion preferences. Both panes share the input
+below. On narrow screens, switch the upper view between conversation and content.
+Keep input focus, unfinished text, reading position, and active controls intact.
+Ready revisions wait during an active interaction. New ideas can remain lightweight
+conversation content before any custom interface is developed.
 
 Profile edits the same registered documents the agent receives, with version
 checks and retained drafts on conflict. User statements and agent inferences

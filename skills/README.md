@@ -7,7 +7,7 @@ and reasoning remain up to the host agent.
 
 ## How it is used
 
-Start the [local app](../README.md#run-the-local-app) and send a message in Explore.
+Start the [local app](../README.md#run-the-local-app) and send a message in Conversation.
 The backend starts Codex App Server and explicitly loads
 [SKILL.md](pickles/SKILL.md). There is no separate skill server or installation
 step in this repository's current app workflow.

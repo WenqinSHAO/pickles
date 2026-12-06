@@ -129,7 +129,7 @@ class Store:
     def put(self, identifier, body, actor="user"):
         if "based_on_version" not in body or not body.get("save_id"): raise Problem("missing_precondition", "Supply save_id and based_on_version.")
         return self.update(lambda state: self.put_in(state, identifier, body.get("text"), body["based_on_version"], actor, body.get("content_type", "text/markdown")),
-                           save_id=body["save_id"], payload={"id": identifier, **body}, actor=actor, change="document_saved")
+                           save_id=body["save_id"], payload={"id": identifier, **{key: value for key, value in body.items() if key != "id"}}, actor=actor, change="document_saved")
 
     def catalog(self):
         with self.lock:

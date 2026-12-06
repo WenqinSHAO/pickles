@@ -1,8 +1,9 @@
 # Pickles: Resume Here
 
 Checkpoint: 2026-12-06. Design commit: `fe0bb2a` (Codex App Server integration).
-Implementation commit: `4737fae`, separate from the design commit. Startup and
-documentation refinements follow it; check `git status --short` before continuing.
+Implementation milestone: `4737fae`; startup/rendering milestone: `293538d`.
+The subsequent workspace change unifies History and conversations. Check
+`git status --short` and `git log -3 --oneline` before continuing.
 
 ## Start the app
 
@@ -62,22 +63,41 @@ Synthetic tests cover atomic versioned saves, conflicts/retries, recovery, scope
 publication, cancellation, migration, a local Git remote, native protocol routing,
 and authenticated HTTP/SSE/preview access. Live Codex checks are separate from
 mocked protocol tests. The smoke command uses disposable synthetic data only.
-The startup checkpoint passed 23 backend tests and five HTTP tests. The latest
-web work adds Markdown and static SVG rendering, preserves completed message DOM
-during streaming, and gives chat full width until an experience is opened above
-it. Tests also cover hostile markup and the open/close transition without losing
-the composer draft. Run `npm --prefix web ci --ignore-scripts` before web tests
-on a fresh checkout. Runtime renderer modules are bundled locally.
-A live Codex turn also read a file-only random marker, edited its prepared profile,
-and published through the scoped helper successfully. Browser testing was blocked
-by the unavailable browser host. The user subsequently confirmed the web/Codex
-connection works; the latest rendering/layout changes remain unverified visually.
+Working checkpoint `293538d` contains the first startup/rendering version. The
+current UI changes unify History around resumable conversations. There is a fixed
+compact header, a searchable conversation sidebar, an input spanning both panes,
+and an adjustable side-by-side experience view. New content reveals automatically
+only after its restore/ready handshake; active revisions are protected. Narrow
+workspaces toggle the upper view between conversation and content.
 
-Conversation direction under discussion: favor a continuing default Pickles chat,
-durable profile/notes, and native thread compaction over resetting to an old
-skill-loaded snapshot. Codex App Server exposes `thread/compact/start`, also
-present in the locally inspected schema. No compaction endpoint or new automatic
-rollover policy has been implemented; conversation controls are unchanged.
+New publications retain their actual conversation/turn; explicit feedback is
+saved atomically with a user-feedback entry in that conversation. The backend
+includes the currently viewed experience and recent feedback in the next turn's
+context. Unassociated old records remain documents, not fabricated conversations.
+Switching History items retains per-conversation drafts within the current page.
+Restart the backend and reload the page to use the updated APIs and frontend.
+
+The current tests cover 29 backend cases, eight HTTP integration cases, and web
+DOM tests for History resumption, rendering safety, streamed updates, automatic
+preview reveal, focus/draft retention, scoped feedback, late-response protection,
+and keyboard/pointer resizing. Run `npm --prefix web ci --ignore-scripts` before
+web tests on a fresh checkout. Runtime renderer modules are bundled locally.
+
+A previous live Codex test read a file-only random marker, edited its prepared
+profile, and published it successfully. The user has confirmed the current
+workspace is functional. The browser host remains unavailable here: detailed
+appearance, animation, actual pointer dragging, and small-screen checks still
+need a manual browser trial. DOM tests are not visual validation.
+
+Pre-commit review fixed request-target overrides in retry fingerprints and a
+misleading feedback status after a stale response. The retry changes preserve
+the existing fingerprint ordering for normal requests. Personal data, credentials,
+and configuration remain excluded from the commit.
+
+Native compaction remains a separate question: `thread/compact/start` is available
+in the inspected Codex schema, but no Pickles compaction endpoint or automatic
+thread rollover policy was added. The UI continues an existing conversation by
+default; **New conversation** is a secondary action within History.
 
 ```sh
 python3 -m unittest discover -s backend/tests
@@ -92,7 +112,7 @@ simple proposition, and reopen an experience. Browser appearance, iframe behavio
 clipboard, and transitions need live validation; syntax/protocol tests do not
 establish these. No personal-inbox model exploration was run during implementation.
 
-The installed Codex 0.173.0 enforces the configured work-folder write sandbox but
+The tested Codex 0.173.0 enforces the configured work-folder write sandbox but
 lacks restricted-read policy support. Read boundaries are skill-guided, exposed
 in the UI/runtime status, and unsuitable for an untrusted agent. Additional host
 Codex tools/authentication retain their own settings. The server binds loopback

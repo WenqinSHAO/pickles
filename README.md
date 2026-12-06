@@ -56,11 +56,19 @@ python3 -m backend link
 
 This only generates a new browser login link; it does not connect to Codex.
 
-- **Explore**: chat, receive replies and questions, approve requested operations,
-  stop a turn, and open generated experiences.
-- **History**: revisit saved propositions (questions or ideas to explore),
-  published experiences, and your explicit feedback.
+- **Conversation**: chat, receive replies and questions, approve operations, and
+  explore agent-created content. A ready experience opens alongside the chat;
+  one full-width input remains below both panes.
+- **History**: unfold the sidebar and resume a previous agent conversation.
+  Its messages, ideas, feedback, and experiences belong to that same thread.
+  **New conversation** lives here too; it retains the shared profile and inbox.
 - **Profile**: read or edit the same profile and notes the agent receives.
+
+The compact header stays fixed. Drag the divider to adjust the chat/experience
+widths, or focus it and use the arrow keys. On narrow screens, switch between
+the conversation and experience above the shared input. Closing an experience
+restores full-width chat. Older records without an agent conversation remain
+preserved in the underlying documents, outside the main History list.
 
 The existing installation already has its local data and inbox configured.
 For a fresh checkout, follow [backend setup](backend/README.md#configure-the-inbox).
@@ -92,9 +100,9 @@ of agent-produced records and experiences.
 Automated tests use temporary example files, a temporary Git repository, and a
 simulated Codex process. A separate live Codex test successfully read, edited,
 and saved a disposable profile. These tests did not pull the personal inbox or
-ask Codex to explore personal records. The user has confirmed that the local app
-communicates with Codex. The latest Markdown/SVG display and adaptive layout
-still need a real-browser check.
+ask Codex to explore personal records. The user has confirmed that the local app,
+including the resumable workspace, is functional. Detailed visual, animation,
+and small-screen checks remain manual; the agent's browser host is unavailable.
 
 Records are stored locally and remain unencrypted. Requests and selected context
 are processed by your configured Codex service. The tested Codex 0.173.0 can

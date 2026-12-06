@@ -6,6 +6,13 @@ from backend.common import Problem
 from backend.store import Store
 
 class StoreTests(unittest.TestCase):
+    def test_client_id_cannot_change_the_target_used_to_identify_a_retry(self):
+        body = {'id':'client-value','save_id':'same','based_on_version':None,'text':'A record'}
+        first = self.store.put('first',body)
+        self.assertEqual(self.store.put('first',body),first)
+        with self.assertRaises(Problem) as error: self.store.put('second',body)
+        self.assertEqual(error.exception.code,'duplicate_save_id')
+        with self.assertRaises(Problem): self.store.document('second')
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
         self.store = Store(self.root)

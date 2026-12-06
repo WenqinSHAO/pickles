@@ -1,21 +1,68 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pickles · Turn an idea over</title><link rel="stylesheet" href="/shared/theme.css"><link rel="stylesheet" href="/styles.css"><script type="module" src="/app.js"></script></head>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pickles · Turn an idea over</title>
+  <link rel="stylesheet" href="/shared/theme.css"><link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
 <body>
-<header class="topbar"><a class="brand" href="/">pickles<span>.</span></a><nav aria-label="Main navigation"><button data-view="chat" class="selected">Explore</button><button data-view="history">History</button><button data-view="profile">Profile</button></nav><span id="connection-state">Connecting…</span></header>
-<main>
-<section id="connect-panel" class="notice" hidden><h1>Your own space to explore.</h1><p>Open the login URL printed when you started the Pickles server. If it has expired, generate a fresh link in another terminal:</p><pre>python3 -m backend link</pre><p>The link logs this browser into Pickles. Codex starts automatically with the server. Records are stored locally; agent requests use your configured Codex service.</p></section>
-<p id="error" class="notice error" role="alert" hidden></p>
-<div id="app" hidden>
-<div class="page-heading"><div><p class="eyebrow">A small space for a different perspective</p><h1>Give an idea room to unfold.</h1></div><div class="toolbar"><span id="inbox-status"></span><button id="refresh-inbox" class="button">Refresh inbox</button></div></div>
-<p id="runtime-status" role="status"></p>
-<section id="chat-view">
-<div class="conversation-toolbar"><label>Conversation <select id="conversation-select" aria-label="Conversation"></select></label><button id="new-conversation" class="button">New conversation</button><span id="turn-status" role="status"></span></div>
-<div class="explore-grid"><section class="chat-panel" aria-label="Conversation"><div id="messages" aria-live="polite" aria-relevant="additions"></div><div id="approvals"></div><form id="chat-form"><label for="message">What would you like to turn over?</label><textarea id="message" rows="3" maxlength="20000" placeholder="Find something worth exploring, challenge a proposition, or ask for a different take…" required></textarea><div class="composer-actions"><button class="button primary" type="submit" id="send">Send</button><button class="button" type="button" id="cancel-turn" hidden>Stop current turn</button><span>Codex supplies the reasoning. Pickles keeps the thread.</span></div></form></section>
-<aside class="experience-panel" id="experience-panel" hidden><div class="experience-heading"><div class="toolbar"><p class="eyebrow">A place to explore</p><button id="close-experience" class="button small" type="button">Back to full chat</button></div><h2 id="experience-title">First the idea. Then the interaction.</h2><p id="experience-note">Start with a conversation. An experience can follow when the question and its purpose are clearer.</p></div><div id="experience-frame"></div></aside></div>
-</section>
-<section id="history-view" hidden><p class="eyebrow">A thread to return to</p><h2>Questions have a history.</h2><p>Propositions, your explicit feedback, and preserved experiences. Conversation history remains available in Explore.</p><div id="propositions"></div><h3>Published experiences</h3><div id="experience-list" class="cards"></div><button id="open-notes" class="button">Read interaction notes</button></section>
-<section id="profile-view" hidden><p class="eyebrow">One shared working account</p><h2>A profile you can question.</h2><p>These are the actual shared documents used by the agent. Editing saves information; it does not start a model turn.</p><label>Document <select id="document-select" aria-label="Shared document"></select></label><p id="document-meta"></p><textarea id="document-text" rows="22" aria-label="Shared document content"></textarea><div class="toolbar"><button id="save-document" class="button primary">Save changes</button><button id="reload-document" class="button">Load latest version</button><button id="copy-document" class="button">Copy draft</button><span id="document-status" role="status"></span></div></section>
-</div></main>
-<footer><span>pickles · ideas worth turning over</span><span id="scope-note">Shared local data · backend-managed Codex</span></footer>
-<dialog id="copy-dialog"><h2>Copy your draft</h2><textarea id="copy-text" rows="14" readonly aria-label="Text to copy"></textarea><button id="close-copy" class="button">Done</button></dialog>
-</body></html>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Pickles home">pickles<span>.</span></a>
+    <button id="history-toggle" class="button quiet" type="button" aria-controls="history-panel" aria-expanded="false" disabled>History</button>
+    <nav aria-label="Main navigation"><button data-view="chat" class="selected">Conversation</button><button data-view="profile">Profile</button></nav>
+    <span id="connection-state" role="status">Connecting…</span>
+  </header>
+  <main>
+    <section id="connect-panel" class="notice" hidden>
+      <h1>Your own space to explore.</h1><p>Open the login URL printed when you started the Pickles server. If it has expired, generate a fresh link in another terminal:</p>
+      <pre>python3 -m backend link</pre><p>The link logs this browser into Pickles. Codex starts automatically with the server. Records are stored locally; agent requests use your configured Codex service.</p>
+    </section>
+    <div id="error" class="notice error" role="alert" hidden><span id="error-text"></span><button id="dismiss-error" type="button" class="button small">Dismiss</button></div>
+    <div id="app" hidden>
+      <button id="history-scrim" type="button" aria-label="Close history" tabindex="-1" hidden></button>
+      <aside id="history-panel" class="history-sidebar" aria-label="Conversation history" hidden>
+        <div class="sidebar-heading"><h2>History</h2><button id="history-close" class="button small" type="button" aria-label="Close history">Close</button></div>
+        <p>Pick up a thread.</p>
+        <button id="new-conversation" class="button" type="button">New conversation</button>
+        <label class="sr-only" for="history-search">Search conversations</label><input id="history-search" type="search" placeholder="Find a conversation…">
+        <div id="conversation-list" class="conversation-list"></div>
+      </aside>
+      <div class="workspace-content">
+        <section id="chat-view" aria-label="Conversation workspace">
+          <div class="workspace-heading"><div><p class="eyebrow">A thread worth following</p><h1 id="conversation-title">Give an idea room to unfold.</h1></div><div class="toolbar"><span id="inbox-status"></span><button id="refresh-inbox" class="button small" type="button">Refresh inbox</button></div></div>
+          <p id="runtime-status" role="status"></p>
+          <div class="conversation-toolbar">
+            <span id="turn-status" role="status">Ready for a question</span>
+            <span id="experience-status" role="status"></span>
+            <button id="show-update" class="button small" type="button" hidden>Show ready update</button>
+            <button id="toggle-workspace-view" class="button small" type="button" hidden>Show conversation</button>
+          </div>
+          <div id="conversation-workspace" class="conversation-workspace">
+            <section id="chat-panel" class="chat-panel" aria-label="Messages"><div id="messages" aria-live="polite" aria-relevant="additions"></div><div id="approvals"></div></section>
+            <div id="workspace-divider" class="workspace-divider" role="separator" tabindex="0" aria-label="Resize conversation and experience" title="Drag to resize, or use Left/Right/Home/End" aria-orientation="vertical" aria-controls="chat-panel experience-panel" aria-valuemin="25" aria-valuemax="65" aria-valuenow="40" aria-valuetext="40% conversation" hidden></div>
+            <aside class="experience-panel" id="experience-panel" hidden aria-label="Agent-created experience">
+              <div class="experience-heading"><h2 id="experience-title">A place to explore</h2><button id="close-experience" class="button small" type="button">Full chat</button></div>
+              <p id="experience-note"></p><div id="experience-frame"></div>
+            </aside>
+          </div>
+          <form id="chat-form">
+            <label for="message">What would you like to turn over?</label>
+            <div class="composer-row"><textarea id="message" rows="2" maxlength="20000" placeholder="Explore a question, respond to an idea, or ask for a different take…" required></textarea><button class="button primary" type="submit" id="send">Send</button></div>
+            <div class="composer-actions"><span id="composer-context">Continue the conversation.</span><button class="button small" type="button" id="cancel-turn" hidden>Stop current turn</button></div>
+          </form>
+        </section>
+        <section id="profile-view" hidden>
+          <p class="eyebrow">One shared working account</p><h1>A profile you can question.</h1>
+          <p>These are the shared documents used by the agent. Editing saves information; it does not start a model turn.</p>
+          <label>Document <select id="document-select" aria-label="Shared document"></select></label><p id="document-meta"></p>
+          <textarea id="document-text" rows="22" aria-label="Shared document content"></textarea>
+          <div class="toolbar"><button id="save-document" class="button primary">Save changes</button><button id="reload-document" class="button">Load latest version</button><button id="copy-document" class="button">Copy draft</button><span id="document-status" role="status"></span></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer><span>pickles · ideas worth turning over</span><span id="scope-note">Shared local data · backend-managed Codex</span></footer>
+  <dialog id="copy-dialog"><h2>Copy your draft</h2><textarea id="copy-text" rows="14" readonly aria-label="Text to copy"></textarea><button id="close-copy" class="button">Done</button></dialog>
+</body>
+</html>

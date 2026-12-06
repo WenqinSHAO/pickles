@@ -55,6 +55,9 @@ python3 publish.py --experience output/experience
 Only publish after checks appropriate to the content. The helper validates basic
 shape and boundaries, not scientific truth or browser usability. Publishing
 creates another immutable version and exposes a link in the conversation.
+The backend attaches the real conversation/turn IDs; the agent does not choose
+or invent that provenance. Ready experiences reveal automatically in the shared
+workspace, and their conversation remains the resumable item in History.
 
 The helper prints a `save_id` before sending. If the response is lost, retry the
 same operation with `--save-id THE_PRINTED_ID`; do not duplicate it under another

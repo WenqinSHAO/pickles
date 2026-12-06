@@ -3,6 +3,7 @@ import json
 import sys
 
 pending = {}
+threads = {}
 def send(message):
     print(json.dumps(message), flush=True)
 def done(thread, turn, text):
@@ -15,7 +16,10 @@ for line in sys.stdin:
     if method == 'initialize': send({'id': message['id'], 'result': {'capabilities': {}}})
     elif method == 'initialized': pass
     elif method == 'account/read': send({'id': message['id'], 'result': {'account': {'type': 'test'}, 'requiresOpenaiAuth': True}})
-    elif method == 'thread/start': send({'id': message['id'], 'result': {'thread': {'id': 'thread-synthetic'}}})
+    elif method == 'thread/start':
+        identifier = 'thread-synthetic' + ('-' + str(len(threads)+1) if threads else '')
+        threads[identifier] = []
+        send({'id': message['id'], 'result': {'thread': {'id': identifier}}})
     elif method == 'thread/resume': send({'id': message['id'], 'result': {'thread': {'id': params['threadId']}}})
     elif method == 'turn/start':
         thread, turn = params['threadId'], 'native-' + str(message['id'])
@@ -24,6 +28,7 @@ for line in sys.stdin:
         send({'id': message['id'], 'result': {'turn': {'id': turn, 'status': 'inProgress'}}})
         send({'method': 'turn/started', 'params': {'threadId': thread, 'turn': {'id': turn}}})
         text = params['input'][0]['text']
+        threads.setdefault(thread, []).append(text)
         if 'approval-test' in text:
             request_id = 'approval-' + turn
             pending[request_id] = (thread, turn)
@@ -36,7 +41,7 @@ for line in sys.stdin:
             if 'question-test' in text: payload['questions'] = [{'id':'direction','question':'Choose a direction','options':[{'label':'Explore'}]}]
             if 'permissions-test' in text: payload['permissions'] = {'network': {'enabled': True}}
             send({'id': request_id, 'method': method, 'params': payload})
-        else: done(thread, turn, 'Synthetic response with Pickles skill loaded.')
+        else: done(thread, turn, f'Synthetic response with Pickles skill loaded. Thread: {thread}. Turns: {len(threads[thread])}.')
     elif method == 'turn/interrupt': send({'id': message['id'], 'result': {}}); send({'method': 'turn/completed', 'params': {'threadId': params['threadId'], 'turn': {'id': params['turnId'], 'status': 'interrupted'}}})
     elif method:
         if 'id' in message: send({'id': message['id'], 'result': {}})

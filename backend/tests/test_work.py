@@ -38,7 +38,8 @@ class WorkTests(unittest.TestCase):
         record={'proposition_id':'question','title':'Question','summary':'Example','why_it_matters':'Reason'}
         (self.path/'output/question.json').write_text(json.dumps(record))
         self.publish(record_path='output/question.json')
-        self.assertEqual(json.loads(self.store.document('proposition-question')['text']),record)
+        self.assertEqual(json.loads(self.store.document('proposition-question')['text']),{**record,'conversation_id':'c','turn_id':'t'})
+        self.assertEqual(self.store.snapshot()['conversations']['c']['proposition_ids'],['proposition-question'])
         record['summary'] = 'Refined after discussion'
         (self.path/'output/question.json').write_text(json.dumps(record))
         revised = self.work.publish(self.identifier, {'save_id':'revision','record_path':'output/question.json'})

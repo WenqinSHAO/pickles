@@ -10,7 +10,10 @@ send a complete `svg` code fence with a `viewBox` and presentation attributes su
 as `fill`, `stroke`, and `font-size`. The chat strips SVG CSS styling, scripts,
 foreign HTML, and external resources, and offers the source beneath the image.
 Use a full experience when interaction earns the extra work. Opening an experience
-places it above the chat; closing it returns the space to the conversation.
+reveals it alongside chat once its restore/ready handshake completes. There is
+one shared input below both panes. Closing it returns the space to chat. A ready
+revision waits while the current experience is being used; no source code or
+half-prepared interface is exposed as a loading placeholder.
 
 Give the user meaningful agency: compare, predict, change an assumption, inspect
 sources, or construct a counterexample. Make consequences understandable and
@@ -61,6 +64,12 @@ python3 publish.py --experience output/experience
 ```
 
 Each publication creates a new immutable version linked to its proposition.
+For a revision, inspect `reference_experience` in `backend-context.json`: the
+backend supplies the selected or latest experience's source in this work folder.
+Copy useful material into your new output version; preserve the published source.
+The backend also records the actual conversation and turn that published it.
+Ideas, experiences, and explicit feedback are resumed through their conversation
+in History rather than through an independent library page.
 Use the same save ID after an uncertain network response. Retain the old experience
 while preparing; a failed check/publication should not destroy the existing result.
 Keep personal data and actual generated experiences outside tracked examples.

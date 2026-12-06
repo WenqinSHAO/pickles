@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 from uuid import uuid4
 
-from .common import Problem, REPO, atomic, contained, json_bytes, name
+from .common import Problem, REPO, atomic, contained, json_bytes, name, now
 from .store import Store
 
 
@@ -39,6 +39,31 @@ class Workspaces:
             raise Problem("unauthorized", "Invalid work-area capability.", 401)
         return record
 
+    def copy_experience(self, work_folder, record):
+        """Prepare published source for revision without widening agent access."""
+        source = contained(self.store.root, "experiences/" + name(record["experience_id"]))
+        if not source.is_dir(): return None
+        total = 0
+        for file in source.rglob("*"):
+            if file.is_symlink() or file.name.startswith("."): raise Problem("invalid_experience", "Published source contains a hidden file or symlink.")
+            if file.is_file():
+                size = file.stat().st_size
+                if size > 4 * 1024 * 1024 or file.suffix.lower() not in [".html", ".js", ".css", ".json", ".svg", ".png", ".jpg", ".webp"]:
+                    raise Problem("invalid_experience", "Published source contains an unsupported asset.")
+                total += size
+                if total > 16 * 1024 * 1024: raise Problem("invalid_experience", "Published source exceeds 16 MiB.")
+        shutil.copytree(source, work_folder / "reference-experience")
+        return "reference-experience/"
+
+    @staticmethod
+    def link_proposition(state, identifier, conversation_id):
+        previous = state["documents"].get(identifier, {})
+        previous_owner = state["works"].get(previous.get("last_saved_by", "").removeprefix("agent:"), {}).get("conversation_id")
+        for owner in {conversation_id, previous_owner}:
+            if owner not in state["conversations"]: continue
+            references = state["conversations"][owner].setdefault("proposition_ids", [])
+            if identifier not in references: references.append(identifier)
+
     def publish(self, work_id, body):
         name(work_id)
         root = self.store.root / "agent-work" / work_id
@@ -59,8 +84,11 @@ class Workspaces:
                 for field in ["title", "summary", "why_it_matters"]:
                     if not isinstance(record.get(field), str) or not record[field].strip(): raise Problem("invalid_proposition", f"Supply {field}.")
                 key = "proposition-" + proposition_id
+                self.link_proposition(state, key, work["conversation_id"])
+                record.update(conversation_id=work["conversation_id"], turn_id=work["turn_id"])
                 item = Store.put_in(state, key, json_bytes(record), work["base_versions"].get(key), actor, "application/json")
                 work["base_versions"][key] = item["document_version"]
+                conversation["updated_at"] = now()
                 return item
             if identifier:
                 name(identifier)
@@ -68,6 +96,7 @@ class Workspaces:
                 current = state["documents"][identifier]
                 suffix = ".json" if current["content_type"] == "application/json" else ".md"
                 source = contained(root, f"documents/{identifier}{suffix}")
+                if identifier.startswith("proposition-"): self.link_proposition(state, identifier, work["conversation_id"])
                 item = Store.put_in(state, identifier, source.read_text(), work["base_versions"][identifier], actor, current["content_type"])
                 work["base_versions"][identifier] = item["document_version"]
                 return item
@@ -87,8 +116,10 @@ class Workspaces:
             destination = self.store.root / "experiences" / version
             destination.parent.mkdir(exist_ok=True)
             shutil.copytree(folder, destination)
-            output = {"experience_id": version, "proposition_id": proposition_id, "title": metadata.get("title", proposition_id), "path": f"/experiences/{version}/index.html"}
+            output = {"experience_id": version, "proposition_id": proposition_id, "title": metadata.get("title", proposition_id), "path": f"/experiences/{version}/index.html",
+                      "conversation_id": work["conversation_id"], "turn_id": work["turn_id"], "created_at": now()}
             conversation.setdefault("artifacts", []).append(output)
+            conversation["updated_at"] = now()
             Store.put_in(state, "experience-" + version, json_bytes(output), None, actor, "application/json")
             return output
         if not body.get("save_id"): raise Problem("missing_save_id", "Publication needs save_id.")

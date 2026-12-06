@@ -41,7 +41,7 @@ class HTTPChecks(unittest.TestCase):
             self.assertEqual(error.exception.code,404);error.exception.close()
         with self.request('/',auth=False) as response:self.assertIn(b'Pickles',response.read())
     def test_chat_rendering_modules_are_local_allowlisted_assets(self):
-        for path in ['/chat-renderer.js','/transcript.js','/vendor/marked.js','/vendor/dompurify.js']:
+        for path in ['/chat-renderer.js','/transcript.js','/history.js','/conversation-notes.js','/experience-workspace.js','/reading-position.js','/vendor/marked.js','/vendor/dompurify.js']:
             with self.request(path,auth=False) as response:
                 self.assertIn('javascript',response.headers['Content-Type'])
                 self.assertGreater(len(response.read()),100)
@@ -110,3 +110,38 @@ class HTTPChecks(unittest.TestCase):
             try: process.communicate(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill(); process.communicate(); self.fail('CLI did not stop its runtime cleanly')
+    def test_history_lists_resumable_conversations_and_continues_the_same_native_thread(self):
+        def finish(cid, identifier, text):
+            self.value('/api/v1/conversations/'+cid+'/messages',{'message_id':identifier,'text':text})
+            wait_for(self,lambda:self.value('/api/v1/conversations/'+cid)['turns'][-1]['status']=='completed')
+        first=self.value('/api/v1/conversations',{})['conversation_id']
+        finish(first,'first','A question to return to')
+        original=self.value('/api/v1/conversations/'+first)['codex_thread_id']
+        second=self.value('/api/v1/conversations',{})['conversation_id']
+        finish(second,'second','Another experiment')
+        finish(first,'continue','Continue the first question')
+        resumed=self.value('/api/v1/conversations/'+first)
+        self.assertEqual(resumed['codex_thread_id'],original)
+        self.assertIn('Turns: 2',resumed['messages'][-1]['text'])
+        history=self.value('/api/v1/conversations')
+        self.assertEqual(history[0]['conversation_id'],first)
+        self.assertEqual(history[0]['title'],'A question to return to')
+        self.assertNotIn('messages',history[0])
+    def test_ideas_and_feedback_are_attached_to_the_actual_conversation(self):
+        cid=self.value('/api/v1/conversations',{})['conversation_id']
+        self.app.store.update(lambda state:state['conversations'][cid]['turns'].append({'turn_id':'prepared','status':'working'}))
+        path=self.app.runtime.work.prepare(cid,'prepared')
+        (path/'output/idea.json').write_text(json.dumps({'proposition_id':'example','title':'Example','summary':'A thought','why_it_matters':'Reason','conversation_id':'forged'}))
+        self.app.runtime.work.publish(path.name,{'save_id':'publish','record_path':'output/idea.json'})
+        item=self.value('/api/v1/conversations/'+cid)
+        self.assertEqual(item['propositions'][0]['conversation_id'],cid)
+        body={'save_id':'feedback','based_on_version':None,'proposition_id':'example','aha_rating':5,'comment':'A useful surprise'}
+        result=self.value('/api/v1/conversations/'+cid+'/feedback',body)
+        self.assertEqual(self.value('/api/v1/conversations/'+cid+'/feedback',body),result)
+        item=self.value('/api/v1/conversations/'+cid)
+        self.assertEqual(len(item['messages']),1)
+        self.assertEqual(item['messages'][0]['kind'],'feedback')
+        self.assertEqual(item['propositions'][0]['feedback']['aha_rating'],5)
+        other=self.value('/api/v1/conversations',{})['conversation_id']
+        with self.assertRaises(HTTPError) as error:self.request('/api/v1/conversations/'+other+'/feedback',{**body,'save_id':'wrong'})
+        self.assertEqual(error.exception.code,422);error.exception.close()
