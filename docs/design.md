@@ -1,6 +1,6 @@
 # Pickles: Current Design
 
-Updated 2026-12-02. This is the current product direction. The [historical briefs and architecture review](archive/) preserve earlier exploration; they are not implementation requirements. See [NEXT_SESSION.md](../NEXT_SESSION.md) for the practical checkpoint.
+Updated 2026-12-05. This is the current product direction. The [historical briefs and architecture review](archive/) preserve earlier exploration; they are not implementation requirements. See [NEXT_SESSION.md](../NEXT_SESSION.md) for the practical checkpoint.
 
 ## Purpose and distinctive value
 
@@ -45,6 +45,60 @@ The skill also supports occasional optional aha ratings, learning from the excha
 
 ## Taste and computation
 
+### Companion page and adaptable interactions
+
+The local [companion page](../web/README.md) adds an interaction surface to the
+agent-facing workflow. Its shared frame keeps navigation, visual identity,
+preparation feedback, reflection, and context handoff consistent. The agent can
+create or revise ordinary HTML/CSS/JavaScript experiences inside that frame;
+there is no direct browser-to-harness connection yet. Requests are copied into
+the existing agent session, and the agent can publish revised files locally.
+
+Three runnable patterns provide starting points: changing assumptions, comparing
+alternatives, and inspecting evidence. They are reusable examples rather than a
+fixed UI vocabulary. [Authoring guidelines](../web/AUTHORING.md) ask for meaningful
+agency, legible consequences, exposed assumptions/evidence, and room to reject
+the framing. New patterns should follow demonstrated usefulness.
+
+Experiences run in sandboxed previews. The host retains controls and optional
+reflections in browser-local storage, separately from presentation and the skill
+profile. Preparation reports reflect actual file-based updates; a labelled demo
+can preview transitions. Completed revisions are offered without interrupting
+the current exploration and replace it only after a restore/ready handshake.
+These mechanics do not establish that an experience produced understanding.
+
+User feedback from an initial proposition trial favors gradual computation and
+revelation. Ground a few candidate questions in why they matter before investing
+in a custom interface. Let the user choose or redirect the proposition, then
+start with a simple explanation, example, or sketch. Further research and richer
+interaction can follow the response and the user's indications of what would
+help. Choosing a proposition is distinct from requesting a particular interaction
+form; acknowledgment is distinct from insight. This guides the skill and authoring
+instructions without imposing a fixed pipeline or repeated confirmation gates.
+The companion does not yet enforce a staged selection workflow in its interface.
+
+The shared navigation now includes Explore, History, and Profile; the pattern
+catalogue is a supporting tool. History retains stable proposition IDs, revision
+references, optional explicit ratings, decisions, observations, and revision
+requests. A question can be saved before an interactive experience exists.
+Controls remain working state, not inferred endorsement or an interaction log.
+
+Profile distinguishes user statements from agent inferences and their evidence.
+Inferences can be accepted, dismissed, or corrected without erasing provenance.
+For now this is an explicitly labelled browser draft; the skill's Markdown profile
+is neither silently loaded nor overwritten. Copy/export and additive inference
+snapshot import support deliberate reconciliation. Profile edits do not invoke
+an agent. Stable data/versioning and repository boundaries are documented in
+[web/DATA.md](../web/DATA.md); backend authority and synchronization remain future
+decisions, separate from the generated experience contract.
+
+The initial examples and automated checks use synthetic material. Real-browser
+validation and a trial with a real proposition remain pending. A harness bridge,
+cross-device state, background execution, and automatic profile updates are
+deferred. This keeps the division between ingestion and user-facing exploration.
+
+### Role of computation
+
 Good suggestions may require substantial computation before a small amount of presentation. Background research, competing interpretations, and criticism are possible ways for the host agent to prepare a few worthwhile options. They are areas to explore, not a coded pipeline in the initial skill.
 
 Taste can influence what receives attention, which connections are investigated, what assumptions are challenged, when further research is useful, and what gets presented. It should retain room for unfamiliar directions rather than narrow exploration solely to previously accepted topics.
@@ -63,6 +117,29 @@ Explicit feedback may include an optional 1–5 aha rating or an explanation of 
 Maintain concise, revisable observations with supporting context. Avoid turning every interaction into a rating exercise or treating an agent's repeated interpretation as corroboration. The current profile is a small place to test this loop; it is not a validated learning system.
 
 ## Representation and reuse
+
+The next proposed architecture is a [shared file workspace and exchange
+API](shared-workspace-api.md), grounded in the richer skill-local records.
+It preserves narrative Markdown and defines functional exchanges, document
+versions, safe saves, and resumable change notifications. Agents can read local
+documents and edit prepared work folders; publication checks their starting
+versions. The web and skill would use one local service; SQL storage is not selected. Experimental
+web state can be retired, while published artifacts referenced by the skill
+should be retained. This is a design plan, not implemented automatic sync.
+
+The chosen first integration uses Codex App Server over stdio. The Pickles backend
+owns runtime startup, conversation/thread mapping, explicit skill loading,
+streamed responses, approvals, cancellation, and routine inbox synchronization.
+The web's universal chat supplies natural-language instructions and related source
+or experience references; it does not require predefined task types. This replaces
+the proposed listener/cron/claim-based bridge for ordinary user conversations.
+
+The backend fetches and reports what is available; the agent decides what matters
+and what was actually reviewed. Fetched-inbox and reviewed-inbox checkpoints stay
+distinct. The target skill concentrates on research, propositions, interpretation,
+gradual interaction design, feedback, and meaningful continuity. Its current
+standalone Git behavior is unchanged until the backend integration is implemented.
+Profile saves and fetched captures do not by themselves launch model turns.
 
 Start with formats the host can navigate: captured Markdown/JSON, a Markdown profile, source references, and a reviewed-inbox checkpoint. Keep sources, user annotations, agent interpretations, and interaction outcomes distinguishable. Preserve uncertainty and corrections.
 
